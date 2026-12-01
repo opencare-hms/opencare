@@ -111,6 +111,25 @@ npm run dev -- --host 127.0.0.1
 > **Nota Windows.** I comandi sopra usano il percorso `Scripts/`; su Linux/macOS
 > sostituire con `backend/.venv/bin/python`.
 
+### Accesso da un altro dispositivo (tablet, altro PC)
+
+Il dev server ascolta su `127.0.0.1` per default. Per usare OpenCare da un tablet
+sulla stessa rete Wi-Fi:
+
+1. leggere l'indirizzo IPv4 del PC con `ipconfig` (esempio `192.168.0.109`);
+2. creare `frontend/.env.local` (non versionato) con `OPENCARE_DEV_HOST=192.168.0.109`;
+3. aggiungere `http://192.168.0.109:5173` a `OPENCARE_ALLOWED_ORIGINS` in `.env`
+   e riavviare l'API: senza questa voce le mutazioni rispondono 403
+   (`auth.origin_forbidden`);
+4. avviare backend e frontend come sopra e aprire `http://192.168.0.109:5173` dal
+   tablet (codice struttura `SETUP01`, username `admin`, password del seed);
+5. se Windows chiede di consentire Node.js sulle reti pubbliche/private, accettare
+   (una sola volta).
+
+L'API resta in ascolto su `127.0.0.1:8000`: ci arriva il dev server Vite con il
+proxy `/api`, quindi non va esposta sulla rete. Se cambia l'IP del PC vanno
+aggiornati `frontend/.env.local` e `OPENCARE_ALLOWED_ORIGINS`.
+
 ## Test e controlli
 
 La CI (GitLab CI e GitHub Actions) esegue gli stessi controlli a ogni push e

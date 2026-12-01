@@ -3,6 +3,8 @@
 [![Licenza: AGPL-3.0-or-later](https://img.shields.io/badge/licenza-AGPL--3.0--or--later-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB.svg)](https://www.python.org/)
 [![React 18](https://img.shields.io/badge/react-18-61DAFB.svg)](https://react.dev/)
+[![CI GitLab](https://gitlab.com/opencare-group/opencare/badges/v0.1.0gtlb/pipeline.svg)](https://gitlab.com/opencare-group/opencare/-/pipelines)
+[![CI GitHub](https://github.com/opencare-hms/opencare/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/opencare-hms/opencare/actions/workflows/ci.yml)
 
 Gestionale ospedaliero open source per piccoli e medi presidi, con Pronto Soccorso
 completo a cinque codici di triage. Backend Python 3.12 + FastAPI + SQLAlchemy 2 su
@@ -110,6 +112,9 @@ npm run dev -- --host 127.0.0.1
 > sostituire con `backend/.venv/bin/python`.
 
 ## Test e controlli
+
+La CI (GitLab CI e GitHub Actions) esegue gli stessi controlli a ogni push e
+merge request: `ruff check`, `pytest` e `npm run build`.
 
 ```bash
 cd backend

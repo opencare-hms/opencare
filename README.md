@@ -1,14 +1,27 @@
 # OpenCare
 
+[![Licenza: AGPL-3.0-or-later](https://img.shields.io/badge/licenza-AGPL--3.0--or--later-blue.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB.svg)](https://www.python.org/)
+[![React 18](https://img.shields.io/badge/react-18-61DAFB.svg)](https://react.dev/)
+
 Gestionale ospedaliero open source per piccoli e medi presidi, con Pronto Soccorso
 completo a cinque codici di triage. Backend Python 3.12 + FastAPI + SQLAlchemy 2 su
-SQLite, frontend React + TypeScript (fasi successive).
+SQLite; interfaccia web React 18 + Vite + Tailwind CSS, in JavaScript (nessun
+TypeScript). Nessun Docker: installazione nativa.
 
-Licenza: **AGPL-3.0-or-later** (vedi `LICENSE`). Nessun codice, schema o testo è
-tratto da Open Hospital: il progetto ne replica solo funzionalità e concetti di
-dominio, che non sono proteggibili.
+Licenza: **AGPL-3.0-or-later** (vedi [`LICENSE`](LICENSE)). Nessun codice, schema o
+testo è tratto da Open Hospital: il progetto ne replica solo funzionalità e concetti
+di dominio, che non sono proteggibili.
+
+- Changelog: [`CHANGELOG.md`](CHANGELOG.md) — versione corrente **0.1.0**
+- Come contribuire: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- Come citare il software: [`CITATION.cff`](CITATION.cff)
+- Documentazione di progetto: [`docs/`](docs) e riepiloghi di fase in [`steps/`](steps)
 
 ## Stato
+
+Tutte le fasi del piano sono completate (0–14); la versione `0.1.0` è la prima
+istantanea pubblica.
 
 | Fase | Contenuto | Stato |
 |------|-----------|-------|
@@ -28,16 +41,42 @@ dominio, che non sono proteggibili.
 | 13 | Fatturazione e cassa: listini, conti, ticket, fatture, esenzioni | completata (`steps/fase_13.md`) |
 | 14 | Statistiche e amministrazione: indicatori, export, configurazione | completata (`steps/fase_14.md`) |
 
+Interfaccia web: pagine per tutti i moduli (pazienti, ADT, Pronto Soccorso,
+refertazione, documenti, burocrazia, ambulatorio, laboratorio e radiologia,
+farmacia, materno-infantile, fatturazione, statistiche, amministrazione, strutture),
+tema grafico dedicato, download di PDF e CSV.
+
+## Strutture (multi-struttura)
+
+OpenCare serve più strutture dallo stesso database, ognuna con i propri utenti.
+
+- Il login richiede tre campi: **codice struttura**, **username** e **password**.
+  Il codice viene normalizzato in maiuscolo (2–16 caratteri).
+- La struttura di setup si chiama **Admin Setup** con codice **`SETUP01`** ed è
+  creata dal seed insieme all'utente `admin` predefinito. Solo chi appartiene a
+  `SETUP01` può creare nuove strutture.
+- Dalla pagina **Strutture** (visibile solo a `SETUP01`) si crea una struttura
+  indicando codice, nome e le credenziali del primo account `admin`: password
+  generata oppure scelta dall'operatore, mostrata una sola volta.
+- Lo username è univoco **per struttura**: ogni struttura può avere il proprio
+  `admin`, e l'elenco utenti dell'amministrazione mostra solo quelli della
+  struttura dell'operatore (ruoli, reset password e modifica inclusi).
+- Il nome della struttura compare nella barra del titolo della finestra e in alto
+  a sinistra nel menu, al posto del nome del prodotto.
+- Limite noto: pazienti e dati clinici non sono ancora partizionati per struttura;
+  la separazione attuale riguarda strutture, utenti, ruoli e accessi.
+
 ## Requisiti
 
 - Python 3.12 (verificato 3.12.10) e SQLite ≥ 3.35 con FTS5 (verificato 3.49.1)
+- Node.js 18+ e npm per l'interfaccia web
 - Nessun Docker: installazione nativa (vedi `docs/01-architecture.md`, ADR-15)
-- Windows: PowerShell o Git Bash; Linux: bash
+- Windows: PowerShell o Git Bash; Linux/macOS: bash
 
 ## Avvio rapido (sviluppo)
 
 ```bash
-# 1. ambiente virtuale e dipendenze
+# 1. ambiente virtuale e dipendenze backend
 cd opencare-v2
 python -m venv backend/.venv
 backend/.venv/Scripts/python -m pip install -U pip          # Linux: backend/.venv/bin/python
@@ -45,39 +84,51 @@ backend/.venv/Scripts/python -m pip install -e "backend[dev]"
 
 # 2. chiave maestra e configurazione
 cp .env.example .env
-backend/.venv/Scripts/python -m opencare.cli gen-key        # incollare in .env
+backend/.venv/Scripts/python -m opencare.cli gen-key        # incollare OPENCARE_MASTER_KEY in .env
 
-# 3. schema e dati di base (ruoli, permessi, reparti, utente admin)
+# 3. schema e dati di base (ruoli, permessi, reparti, struttura SETUP01, utente admin)
 backend/.venv/Scripts/python -m opencare.cli init-db
 backend/.venv/Scripts/python -m opencare.cli seed --admin-username admin
 
-# 4. server
+# 4. API
 backend/.venv/Scripts/python -m uvicorn opencare.main:app --host 127.0.0.1 --port 8000 --reload
+
+# 5. interfaccia web (altro terminale), con proxy /api verso la porta 8000
+cd frontend
+npm install
+npm run dev -- --host 127.0.0.1
 ```
 
-Documentazione interattiva: <http://127.0.0.1:8000/api/v1/docs>
-
-Il comando `seed` genera la password dell'amministratore e la stampa una sola volta
-(oppure accetta `--admin-password`). Il primo accesso restituisce
-`must_change_password: true`.
+- Interfaccia: <http://127.0.0.1:5173> — al primo accesso usare codice struttura
+  `SETUP01`, username `admin` e la password stampata dal comando `seed`.
+- Documentazione interattiva dell'API: <http://127.0.0.1:8000/api/v1/docs>
+- Il comando `seed` genera la password dell'amministratore e la stampa una sola
+  volta (oppure accetta `--admin-password`); stampa anche codice e nome della
+  struttura di setup. Il primo accesso restituisce `must_change_password: true`.
 
 > **Nota Windows.** I comandi sopra usano il percorso `Scripts/`; su Linux/macOS
 > sostituire con `backend/.venv/bin/python`.
 
-## Test
+## Test e controlli
 
 ```bash
-cd opencare-v2/backend
-.venv/Scripts/python -m pytest            # Linux: .venv/bin/python
+cd backend
+.venv/Scripts/python -m pytest                    # Linux: .venv/bin/python
+.venv/Scripts/python -m ruff check opencare tests migrations
+.venv/Scripts/python -m opencare.cli verify-audit # catena di audit integra
+
+cd ../frontend
+npm run build
 ```
 
-Copertura delle Fasi 1–6: cifratura AES-GCM e blind index, Argon2id/JWT, rotazione
-e riuso dei refresh token, 403 per permesso mancante, catena di audit (inclusa
-manomissione rilevata), break-the-glass con motivo obbligatorio, anagrafica
-paziente con duplicati/fusione/anonimizzazione, ricerca FTS5, ADT, Pronto
-Soccorso, refertazione con versioni immutabili dopo la firma, documenti e
-modulistica con modelli versionati, protocollo, firma grafometrica, rettifica
-immutabile, PDF e verifica degli hash, migrazioni reversibili.
+La suite copre cifratura AES-GCM e blind index, Argon2id/JWT, rotazione e riuso
+dei refresh token, 403 per permesso mancante, catena di audit (inclusa manomissione
+rilevata), break-the-glass con motivo obbligatorio, anagrafica paziente con
+duplicati/fusione/anonimizzazione, ricerca FTS5, ADT, Pronto Soccorso, refertazione
+con versioni immutabili dopo la firma, documenti e modulistica, protocollo, firma
+grafometrica, rettifica immutabile, PDF e verifica degli hash, ambulatorio,
+laboratorio e radiologia, farmacia, materno-infantile, fatturazione, statistiche,
+amministrazione, strutture e migrazioni reversibili.
 
 ### Benchmark della ricerca
 
@@ -85,28 +136,58 @@ Il criterio della Fase 2 è una ricerca sotto i 300 ms su 500.000 anagrafiche.
 Lo script crea un database temporaneo, carica i dati fittizi e misura il backend:
 
 ```bash
-cd opencare-v2/backend
+cd backend
 .venv/Scripts/python -m scripts.benchmark_patient_search --rows 500000
 ```
 
 Misura della sessione di sviluppo (Windows, SQLite 3.49.1): peggiore p95
 **196,5 ms**, mediana tra 119 e 162 ms secondo la query.
 
-## Struttura
+## Struttura del repository
 
 ```
 backend/
   opencare/
-    core/        configurazione, cifratura, sicurezza, audit, ULID
-    db/          engine SQLite, tipi cifrati, modelli, trigger
-    domain/      cataloghi RBAC, enum e regole pure (nessun framework)
-    repositories/ accesso dati (nessun commit)
-    search/      PatientSearchBackend + adapter SQLite FTS5 trigram
-    services/    casi d'uso e transazioni
-    api/         router, dipendenze, gestione errori
-  migrations/    Alembic (0001_core … 0012_billing)
-  scripts/       benchmark e strumenti operativi
-  tests/         pytest
-docs/            documenti di progetto (Fase 0)
-steps/           riepilogo e verifica di ogni fase
+    core/          configurazione, cifratura, sicurezza, audit, ULID, PDF
+    db/            engine SQLite, tipi cifrati, modelli, trigger
+    domain/        cataloghi RBAC, enum e regole pure (nessun framework)
+    repositories/  accesso dati (nessun commit)
+    search/        PatientSearchBackend + adapter SQLite FTS5 trigram
+    services/      casi d'uso e transazioni (auth, strutture, clinica, admin)
+    api/           router, dipendenze, gestione errori
+  migrations/      Alembic (0001_core … 0014_structures)
+  scripts/         benchmark e strumenti operativi
+  tests/           pytest
+frontend/
+  src/
+    components/    layout, tabelle, dialoghi, campi, icone
+    lib/           client API, sessione, download, formattazione
+    pages/         una pagina per modulo, inclusa Strutture e Login
+docs/               documenti di progetto (Fase 0): architettura, dati, stati, API, ADR
+steps/              riepilogo e verifica di ogni fase (0–14)
+CHANGELOG.md        storia delle versioni
+CONTRIBUTING.md     guida per i contributori
+CITATION.cff        metadati di citazione
 ```
+
+## Sicurezza e dati
+
+- La chiave maestra vive solo in `.env` (mai versionato) insieme al database in
+  `data/`: entrambi sono esclusi da Git.
+- I dati sensibili sono cifrati (AES-GCM + blind index per la ricerca), le password
+  con Argon2id, le sessioni con JWT e refresh token ruotati.
+- L'audit è append-only con catena di hash: `verify-audit` rileva manomissioni.
+- Le mutazioni richiedono un `Origin` ammesso; in produzione il cookie di refresh è
+  sempre `Secure`.
+
+## Contribuire
+
+Leggi [`CONTRIBUTING.md`](CONTRIBUTING.md): setup, test, stile (JavaScript lato web,
+ruff lato Python, SPDX `AGPL-3.0-or-later` in ogni sorgente), flusso di branch e
+merge request, regole su migrazioni e audit. Le modifiche rilevanti vanno annotate
+in [`CHANGELOG.md`](CHANGELOG.md).
+
+## Licenza
+
+Distribuito con licenza **GNU Affero General Public License v3.0 o successiva**
+(AGPL-3.0-or-later). Vedi [`LICENSE`](LICENSE) per il testo completo.

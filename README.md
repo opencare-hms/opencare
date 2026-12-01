@@ -117,7 +117,9 @@ Il dev server ascolta su `127.0.0.1` per default. Per usare OpenCare da un table
 sulla stessa rete Wi-Fi:
 
 1. leggere l'indirizzo IPv4 del PC con `ipconfig` (esempio `192.168.0.109`);
-2. creare `frontend/.env.local` (non versionato) con `OPENCARE_DEV_HOST=192.168.0.109`;
+2. creare `frontend/.env.local` (non versionato) con `OPENCARE_DEV_HOST=0.0.0.0`:
+   il dev server resta raggiungibile da `127.0.0.1` e da tutti gli indirizzi della
+   macchina (con un IP specifico risponde solo su quell'indirizzo);
 3. aggiungere `http://192.168.0.109:5173` a `OPENCARE_ALLOWED_ORIGINS` in `.env`
    e riavviare l'API: senza questa voce le mutazioni rispondono 403
    (`auth.origin_forbidden`);

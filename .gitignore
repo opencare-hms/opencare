@@ -1,0 +1,32 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Runtime data (SQLite database, WAL, backups, log)
+data/
+*.log
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+backups/
+storage/
+
+# Frontend
+node_modules/
+dist/

@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "Se usi OpenCare in un lavoro scientifico, in una pubblicazione o in un progetto derivato, cita il software come indicato qui."
+title: "OpenCare"
+abstract: >-
+  Gestionale ospedaliero open source per piccoli e medi presidi, con Pronto
+  Soccorso a cinque codici di triage, degenza, refertazione, documenti,
+  ambulatorio, laboratorio, farmacia, materno-infantile, fatturazione,
+  statistiche e gestione multi-struttura.
+type: software
+authors:
+  - name: "OpenCare contributors"
+license: AGPL-3.0-or-later
+repository-code: "https://gitlab.com/opencare-group/opencare"
+url: "https://gitlab.com/opencare-group/opencare"
+version: 0.1.0
+date-released: 2026-12-01
+keywords:
+  - gestione ospedaliera
+  - cartella clinica elettronica
+  - pronto soccorso
+  - triage
+  - sanità open source
+  - FastAPI
+  - React

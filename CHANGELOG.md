@@ -1,0 +1,73 @@
+# Changelog
+
+Tutte le modifiche rilevanti di OpenCare sono documentate in questo file.
+
+Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il
+progetto adotta il [Versionamento Semantico](https://semver.org/lang/it/).
+Le voci sono in italiano, come il resto della documentazione di progetto.
+
+## [Non rilasciato]
+
+Nessuna modifica in attesa di rilascio.
+
+## [0.1.0] - 2026-12-01
+
+Prima istantanea pubblica del gestionale: backend FastAPI + SQLAlchemy su SQLite
+con interfaccia React, fasi 0–14 completate.
+
+### Aggiunto
+
+- **Fase 0 — Architettura**: documenti di progetto `docs/01`–`05` (architettura,
+  modello dati con diagrammi ER, macchine a stati, ~230 endpoint, 21 ADR).
+- **Fase 1 — Nucleo di sicurezza**: cifratura AES-GCM con HKDF e blind index per
+  la ricerca, hash Argon2id, sessioni JWT con rotazione e rilevamento del riuso
+  dei refresh token, RBAC granulare, catena di audit verificabile,
+  break-the-glass con motivo obbligatorio.
+- **Fase 2 — Anagrafica pazienti**: creazione e ricerca (SQLite FTS5 trigram),
+  rilevamento duplicati con punteggio, fusione reversibile, anonimizzazione.
+- **Fase 3 — ADT**: reparti, stanze, letti, ricoveri, trasferimenti, dimissioni
+  e annullamento della dimissione entro la finestra configurata.
+- **Fase 4 — Pronto Soccorso**: accettazione, triage a cinque codici, percorsi
+  di visita e trattamento, OBI, boarding, chiusura con esito.
+- **Fase 5 — Refertazione**: versioni immutabili dopo la firma, validazione,
+  firma, PDF deterministico, addendum, consegne.
+- **Fase 6 — Documenti e modulistica**: modelli Jinja2 versionati, protocollo,
+  firme grafometriche, rettifica immutabile, verifica degli hash.
+- **Fase 7 — Burocrazia**: protocollo, flussi SDO e PS, notifiche, archivio,
+  conservazione e retention.
+- **Fase 8 — Stato generale**: tabellone, "dov'è ora" del paziente, eventi,
+  storico.
+- **Fase 9 — Ambulatorio**: agenda, prenotazioni, coda, visite, prescrizioni.
+- **Fase 10 — Laboratorio e diagnostica**: richieste, risultati, serie, imaging.
+- **Fase 11 — Farmacia e magazzino**: lotti, movimenti, giacenze, soglie, kit.
+- **Fase 12 — Materno-infantile**: gravidanza, parto, neonati, vaccinazioni.
+- **Fase 13 — Fatturazione e cassa**: listini, conti, ticket, fatture, esenzioni.
+- **Fase 14 — Statistiche e amministrazione**: indicatori con export CSV/PDF,
+  configurazione di struttura e parametri, ruoli e permessi, backup cifrati e
+  ripristino da CLI, informazioni di sistema.
+- **Strutture (multi-struttura)**: codice struttura obbligatorio al login,
+  struttura di setup `SETUP01` ("Admin Setup") riservata alla creazione di nuove
+  strutture, primo account `admin` con password temporanea per ogni struttura,
+  username univoco per struttura, nome della struttura nella barra del titolo e
+  nel menu. Migrazione `0014_structures`.
+- **Interfaccia web**: SPA React 18 + Vite + Tailwind con pagine per tutti i
+  moduli, tema grafico dedicato, gestione sessioni e download di PDF/CSV.
+- **Strumenti**: CLI `opencare` (`gen-key`, `init-db`, `seed`, `verify-audit`,
+  `restore-backup`), benchmark della ricerca pazienti, 155 test pytest,
+  configurazione ruff.
+
+### Sicurezza
+
+- Chiave maestra solo in `.env` (mai versionata), cifratura dei dati sensibili,
+  cookie di refresh `Secure` forzato in produzione, controllo `Origin` sulle
+  mutazioni, blocco temporaneo dopo tentativi di login falliti.
+- Audit append-only con catena di hash: `verify-audit` rileva manomissioni.
+
+### Note
+
+- Licenza AGPL-3.0-or-later (vedi `LICENSE`).
+- I dati clinici non sono ancora partizionati per struttura: la separazione
+  attuale riguarda utenti, ruoli e accessi.
+
+[Non rilasciato]: https://gitlab.com/opencare-group/opencare/-/compare?from=main&to=main
+[0.1.0]: https://gitlab.com/opencare-group/opencare/-/tags

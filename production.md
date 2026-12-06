@@ -66,8 +66,17 @@ email per ottenere il certificato Let's Encrypt.
 sudo mkdir -p /opt/opencare && sudo chown ubuntu:ubuntu /opt/opencare
 git clone https://github.com/opencare-hms/opencare.git /opt/opencare
 cd /opt/opencare
-sudo ./deploy/install-ubuntu.sh opencare.example.org admin@example.org
+./deploy/install.sh
 ```
+
+`install.sh` pone quattro domande e fa il resto: dominio (vuoto = solo HTTP),
+email per Let's Encrypt, utente amministratore (default `admin`) e password
+(vuoto = la genera lui). Chiede `sudo` da solo. È ripetibile: rilanciato,
+aggiorna dipendenze, schema e servizi senza rigenerare chiave e database.
+
+Chi preferisce non digitare nulla può anche usare il doppio clic: in Files
+attivare *Preferenze → File di testo eseguibili → Esegui* e fare doppio clic su
+`deploy/install.sh`.
 
 Lo script esegue, in ordine:
 
@@ -92,11 +101,45 @@ Al termine: aprire `https://<dominio>`, codice struttura `SETUP01`, utente
 `admin`, password temporanea stampata dallo script, e cambiarla subito (il primo
 accesso la impone).
 
+### 3.0 Let's Encrypt passo passo (se l'installazione è già su HTTP)
+
+Serve un nome dominio che punti alla VM: Let's Encrypt non emette certificati per
+un indirizzo IP nudo.
+
+1. **DNS** — nel pannello del registrar crea un record `A`: nome `opencare`
+   (o `@` per il dominio nudo), valore **l'IP pubblico** della VM. Attendi da
+   pochi minuti a qualche ora. Verifica da un altro computer:
+   `ping opencare.example.org` deve mostrare quell'IP.
+2. **Porte** — nella Security List della VCN le porte 80 e 443 devono essere
+   aperte; sulla VM `sudo iptables -S INPUT | grep -E '80|443'` deve mostrare
+   le regole `ACCEPT`.
+3. **Certificato** — dalla radice del progetto:
+   ```bash
+   ./deploy/install.sh      # rispondi con dominio ed email
+   ```
+   oppure, senza rilanciare l'installer:
+   ```bash
+   sudo certbot --nginx -d opencare.example.org \
+        --non-interactive --agree-tos -m admin@example.org --redirect
+   ```
+4. **Origine** — il browser invierà `Origin: https://opencare.example.org`: deve
+   essere in `OPENCARE_ALLOWED_ORIGINS` del `.env`. `install.sh` lo aggiorna da
+   solo; con `certbot` manuale modifica la riga e poi
+   `sudo systemctl restart opencare-api`.
+5. **Verifica** — apri `https://opencare.example.org`: lucchetto valido e
+   redirect da `http://`. `sudo certbot renew --dry-run` deve concludersi senza
+   errori (il rinnovo automatico è gestito dal timer systemd di certbot).
+
+Errori tipici: `DNS problem: NXDOMAIN` = record non ancora propagato o nome
+sbagliato; `Timeout during connect` = porta 80 chiusa (Security List o iptables);
+`too many failed authorizations` = limite di Let's Encrypt, attendere un'ora.
+
 ### 3.1 Installazione senza dominio (solo prova)
 
-`sudo ./deploy/install-ubuntu.sh` senza argomenti configura HTTP. Serve solo per
-una verifica preliminare: la sessione non persiste al reload. Quando il DNS è
-pronto si ripete con dominio ed email.
+Rispondendo vuoto alla domanda sul dominio si configura solo HTTP. Serve solo
+per una verifica preliminare: la sessione non persiste al reload. Quando il DNS
+è pronto si rilancia `./deploy/install.sh` con il dominio: lo script ottiene il
+certificato, attiva il redirect e aggiorna l'origine ammessa.
 
 ## 4. Configurazione (`/opt/opencare/.env`)
 
@@ -117,6 +160,16 @@ Se cambia l'indirizzo con cui si accede (nuovo dominio, IP), aggiornare
 `403 auth.origin_forbidden`.
 
 ## 5. Esercizio quotidiano
+
+```bash
+./deploy/run.sh            # avvia (o avvia se fermo) e stampa l'indirizzo
+./deploy/run.sh status     # stato dei servizi e salute dell'API
+./deploy/run.sh logs       # log dell'API in tempo reale (Ctrl+C per uscire)
+./deploy/run.sh restart    # dopo una modifica al codice o al .env
+./deploy/run.sh stop       # ferma API e nginx
+```
+
+In alternativa i comandi systemd equivalenti:
 
 ```bash
 systemctl status opencare-api

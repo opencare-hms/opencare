@@ -153,26 +153,28 @@ statica di Vite e inoltra `/api/` all'API, e SQLite in `/opt/opencare/data`.
 sudo mkdir -p /opt/opencare && sudo chown ubuntu:ubuntu /opt/opencare
 git clone https://github.com/opencare-hms/opencare.git /opt/opencare
 cd /opt/opencare
-sudo ./deploy/install-ubuntu.sh opencare.example.org admin@example.org
+./deploy/install.sh
 ```
 
-Senza dominio (`sudo ./deploy/install-ubuntu.sh`) l'installazione resta su HTTP:
-l'accesso funziona, ma il cookie di refresh è `Secure` in produzione e il browser
-lo scarta, quindi la sessione non sopravvive al ricaricamento. Con dominio ed
-email lo script ottiene il certificato Let's Encrypt e reindirizza su HTTPS.
+`install.sh` pone quattro domande — dominio (vuoto = solo HTTP), email per
+Let's Encrypt, utente amministratore e password (vuoto = la genera lui) — e fa
+tutto: pacchetti, utente di servizio, venv, `.env` con chiave maestra e percorsi
+assoluti, migrazioni, seed, build del frontend, `opencare-api.service`, sito
+nginx, firewall della VM e certificato HTTPS con redirect. È ripetibile:
+rilanciato, aggiorna l'installazione senza toccare chiave e database.
 
-Lo script installa i pacchetti, crea l'utente di servizio `opencare`, prepara il
-venv e il backend, genera `.env` (chiave maestra, percorsi assoluti, origine
-ammessa), applica migrazioni e seed, compila il frontend, installa e avvia
-`opencare-api.service` e il sito nginx, apre 80 e 443 nel firewall della VM
-(le immagini Oracle hanno una regola `REJECT` finale: le regole vengono inserite
-in `INPUT 6`, come da documentazione Oracle) e infine richiede il certificato se
-è stato indicato un dominio.
+Senza dominio l'accesso funziona, ma il cookie di refresh è `Secure` in
+produzione e il browser lo scarta: la sessione non sopravvive al ricaricamento.
+Quando il DNS punta alla VM basta rilanciare `./deploy/install.sh` con il
+dominio (procedura dettagliata in [`production.md`](production.md) §3.0).
 
-Al termine stampa la password temporanea di `admin` (codice struttura `SETUP01`),
-da cambiare al primo accesso. I file di deploy sono in [`deploy/`](deploy):
-`install-ubuntu.sh`, `opencare-api.service`, `nginx-opencare.conf` e
-`env.production.example`.
+Per l'esercizio quotidiano, `./deploy/run.sh` avvia il servizio e stampa
+l'indirizzo; `./deploy/run.sh status|logs|restart|stop` copre il resto.
+
+Al termine l'installer stampa la password temporanea di `admin` (codice
+struttura `SETUP01`), da cambiare al primo accesso. I file di deploy sono in
+[`deploy/`](deploy): `install.sh`, `run.sh`, `opencare-api.service`,
+`nginx-opencare.conf` e `env.production.example`.
 
 ### Aggiornamento
 

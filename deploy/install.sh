@@ -44,7 +44,17 @@ if [ "$(id -u)" -ne 0 ]; then
     exec sudo bash "$0" "$@"
 fi
 
-[ -f "$APP_DIR/backend/pyproject.toml" ] || die "eseguire lo script dentro il repository OpenCare"
+# Avviato da solo (file copiato sulla macchina): scarica il progetto in /opt.
+if [ ! -f "$APP_DIR/backend/pyproject.toml" ]; then
+    printf 'Non trovo il codice di OpenCare accanto allo script: lo scarico da GitHub in /opt/opencare.\n'
+    apt-get update -qq
+    apt-get install -y -qq curl ca-certificates tar >/dev/null
+    mkdir -p /opt/opencare
+    curl -fsSL https://github.com/opencare-hms/opencare/archive/refs/heads/main.tar.gz \
+        | tar -xz -C /opt/opencare --strip-components=1 \
+        || die "download non riuscito: controlla la connessione della macchina"
+    exec bash /opt/opencare/deploy/install.sh "$@"
+fi
 
 # I servizi non possono leggere /home (ProtectHome) e nginx non attraversa la
 # cartella personale: se lo script è stato scompattato lì, lo copio in /opt.

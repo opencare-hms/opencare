@@ -36,8 +36,14 @@ if [ "$(id -u)" -ne 0 ]; then
     exec sudo bash "$0" "$@"
 fi
 
+# Se lo script è copiato fuori dal progetto, usa l'installazione standard.
+if [ ! -f "$ENV_FILE" ] && [ -f /opt/opencare/.env ]; then
+    APP_DIR=/opt/opencare
+    ENV_FILE="$APP_DIR/.env"
+fi
+
 [ -f "$ENV_FILE" ] || {
-    bad "OpenCare non è ancora installato in $APP_DIR: esegui prima ./deploy/install.sh"
+    bad "OpenCare non è ancora installato: esegui prima ./deploy/install.sh"
     exit 1
 }
 

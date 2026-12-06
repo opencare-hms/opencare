@@ -1,0 +1,32 @@
+[Unit]
+Description=OpenCare API (uvicorn)
+Documentation=https://github.com/opencare-hms/opencare
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=opencare
+Group=opencare
+# Il .env di produzione sta in /opt/opencare/.env: la configurazione lo cerca
+# come "../.env" rispetto alla directory di lavoro.
+WorkingDirectory=/opt/opencare/backend
+# Un solo processo: SQLite serializza le scritture e più worker sullo stesso
+# file non portano vantaggi.
+ExecStart=/opt/opencare/backend/.venv/bin/python -m uvicorn opencare.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/opencare/data
+
+[Install]
+WantedBy=multi-user.target

@@ -8,7 +8,20 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ## [Non rilasciato]
 
-Nessuna modifica in attesa di rilascio.
+### Risolto
+
+- Registrazione di un intervento ADT con il chirurgo indicato come username:
+  il valore viene risolto nell'id utente della struttura e un chirurgo
+  inesistente risponde `422 adt.surgeon_not_found` invece di un errore interno
+  500 per violazione della chiave esterna.
+
+### Aggiunto
+
+- Installazione di produzione su Ubuntu (`deploy/`): unit systemd per l'API,
+  sito nginx con proxy `/api`, script di installazione per Oracle Cloud con
+  TLS opzionale Let's Encrypt e modello di `.env` con percorsi assoluti.
+- Sezione del README "Installazione in produzione" con prerequisiti della VM,
+  aggiornamento, log e copia dei dati.
 
 ## [0.1.0] - 2026-12-01
 

@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from tests.support import API, USER_PASSWORD, login, make_client
+from tests.support import ADMIN_USERNAME, API, USER_PASSWORD, login, make_client
 
 PATIENT = {
     "last_name": "Rizzo",
@@ -363,3 +363,26 @@ async def test_permissions_are_enforced(app, user_factory) -> None:
 
         assert (await user_client.get(f"{API}/adt/board")).status_code == 403
         assert (await user_client.get(f"{API}/adt/admissions")).status_code == 403
+
+
+async def test_intervention_resolves_surgeon_username(admin_client: httpx.AsyncClient) -> None:
+    detail = await admit(admin_client)
+    created = await admin_client.post(
+        f"{API}/adt/admissions/{detail['id']}/interventions",
+        json={
+            "name": "Appendicectomia laparoscopica",
+            "code": "4700",
+            "surgeon_id": ADMIN_USERNAME,
+            "outcome": "COMPLETED",
+        },
+    )
+    assert created.status_code == 201, created.text
+    # Lo username viene risolto nell'id utente usato dalla chiave esterna.
+    assert created.json()["surgeon_id"] != ADMIN_USERNAME
+
+    unknown = await admin_client.post(
+        f"{API}/adt/admissions/{detail['id']}/interventions",
+        json={"name": "Colecistectomia", "surgeon_id": "chirurgo.inesistente"},
+    )
+    assert unknown.status_code == 422, unknown.text
+    assert unknown.json()["error"]["code"] == "adt.surgeon_not_found"

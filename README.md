@@ -132,6 +132,74 @@ L'API resta in ascolto su `127.0.0.1:8000`: ci arriva il dev server Vite con il
 proxy `/api`, quindi non va esposta sulla rete. Se cambia l'IP del PC vanno
 aggiornati `frontend/.env.local` e `OPENCARE_ALLOWED_ORIGINS`.
 
+## Installazione in produzione (Ubuntu / Oracle Cloud)
+
+Il progetto non usa Docker (ADR-15). In produzione girano tre componenti nativi:
+`uvicorn` come servizio systemd su `127.0.0.1:8000`, `nginx` che serve la build
+statica di Vite e inoltra `/api/` all'API, e SQLite in `/opt/opencare/data`.
+
+### Prerequisiti sulla VM
+
+- Ubuntu 24.04 LTS (Python 3.12 nei repository), 1 vCPU, 1 GB di RAM, 20 GB di
+  disco; utente `ubuntu` con accesso SSH.
+- Nella **Security List** della VCN consentire in ingresso TCP 22, 80 e 443.
+- Per HTTPS: record DNS `A` del dominio verso l'IP pubblico della VM.
+
+### Installazione
+
+```bash
+sudo mkdir -p /opt/opencare && sudo chown ubuntu:ubuntu /opt/opencare
+git clone https://github.com/opencare-hms/opencare.git /opt/opencare
+cd /opt/opencare
+sudo ./deploy/install-ubuntu.sh opencare.example.org admin@example.org
+```
+
+Senza dominio (`sudo ./deploy/install-ubuntu.sh`) l'installazione resta su HTTP:
+l'accesso funziona, ma il cookie di refresh è `Secure` in produzione e il browser
+lo scarta, quindi la sessione non sopravvive al ricaricamento. Con dominio ed
+email lo script ottiene il certificato Let's Encrypt e reindirizza su HTTPS.
+
+Lo script installa i pacchetti, crea l'utente di servizio `opencare`, prepara il
+venv e il backend, genera `.env` (chiave maestra, percorsi assoluti, origine
+ammessa), applica migrazioni e seed, compila il frontend, installa e avvia
+`opencare-api.service` e il sito nginx, apre 80 e 443 nel firewall della VM
+(le immagini Oracle hanno una regola `REJECT` finale: le regole vengono inserite
+in `INPUT 6`, come da documentazione Oracle) e infine richiede il certificato se
+è stato indicato un dominio.
+
+Al termine stampa la password temporanea di `admin` (codice struttura `SETUP01`),
+da cambiare al primo accesso. I file di deploy sono in [`deploy/`](deploy):
+`install-ubuntu.sh`, `opencare-api.service`, `nginx-opencare.conf` e
+`env.production.example`.
+
+### Aggiornamento
+
+```bash
+cd /opt/opencare
+sudo -u opencare git pull
+sudo -u opencare backend/.venv/bin/python -m pip install -e "backend"
+sudo -u opencare backend/.venv/bin/python -m opencare.cli init-db
+sudo -u opencare bash -c "cd /opt/opencare/frontend && npm ci && npm run build"
+sudo systemctl restart opencare-api
+```
+
+### Log, stato e dati
+
+```bash
+systemctl status opencare-api
+journalctl -u opencare-api -f
+nginx -t && systemctl reload nginx
+```
+
+- Database e artefatti (PDF firmati, backup) stanno in `/opt/opencare/data`,
+  la chiave maestra in `/opt/opencare/.env`. Per una copia completa servono
+  entrambi: senza chiave i dati cifrati sono illeggibili.
+- `python -m opencare.cli verify-audit` controlla la catena di audit;
+  `restore-backup --id <id>` ripristina un backup cifrato creato dall'app.
+- L'IP pubblico Oracle è diverso da quello dell'interfaccia (`hostname -I`):
+  senza dominio si apre l'interfaccia con l'IP pubblico, dopo aver aperto la
+  porta nella Security List.
+
 ## Test e controlli
 
 La CI (GitLab CI e GitHub Actions) esegue gli stessi controlli a ogni push e

@@ -125,6 +125,8 @@ const MESSAGES = {
   "adt.diagnosis_kind_invalid": "Tipo di diagnosi non valido.",
   "adt.intervention_name_required": "Indicare il nome dell'intervento.",
   "adt.intervention_outcome_invalid": "Esito dell'intervento non valido.",
+  "adt.surgeon_not_found":
+    "Chirurgo non trovato: indicare l'ID utente o lo username di un utente attivo della struttura.",
   "adt.note_type_invalid": "Tipo di nota non valido.",
   "adt.note_body_required": "Il testo della nota è troppo breve.",
   "adt.note_not_found": "Nota non trovata.",

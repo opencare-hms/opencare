@@ -477,7 +477,7 @@ export default function AdmissionPage() {
         fields={[
           { name: "name", label: "Intervento", required: true, full: true },
           { name: "code", label: "Codice" },
-          { name: "surgeon_id", label: "Chirurgo (ID utente)" },
+          { name: "surgeon_id", label: "Chirurgo (ID utente o username)" },
           {
             name: "outcome",
             label: "Esito",

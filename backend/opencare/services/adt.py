@@ -65,6 +65,7 @@ from opencare.repositories.adt import (
     EncounterRepository,
 )
 from opencare.repositories.patients import PatientRepository
+from opencare.repositories.users import UserRepository
 from opencare.services.audit import AuditService
 
 
@@ -154,6 +155,7 @@ class AdtService:
         self.discharge_types = DischargeTypeRepository(session)
         self.clinical = ClinicalRepository(session)
         self.patients = PatientRepository(session)
+        self.users = UserRepository(session)
         self.audit = AuditService(session)
 
     # -- mappa letti ------------------------------------------------------
@@ -708,7 +710,7 @@ class AdtService:
             admission_id=admission.id,
             code=code[:16],
             started_at=utcnow(),
-            surgeon_id=str(data.get("surgeon_id") or "").strip() or actor.user_id,
+            surgeon_id=await self._resolve_surgeon(actor, data.get("surgeon_id")),
             theatre_room_id=theatre_room_id,
             outcome=outcome,
             created_by=actor.user_id or "",
@@ -865,6 +867,20 @@ class AdtService:
         return await self.clinical.handovers(encounter.id, limit=min(limit, 200))
 
     # -- interni ----------------------------------------------------------
+    async def _resolve_surgeon(self, actor: Actor, value: Any) -> str | None:
+        """Risolve l'id utente del chirurgo; accetta anche lo username."""
+        raw = str(value or "").strip()
+        if not raw:
+            return actor.user_id
+        user = await self.users.get(raw)
+        if user is None and actor.user_id:
+            current = await self.users.get(actor.user_id)
+            if current is not None:
+                user = await self.users.get_by_username(current.organization_id, raw)
+        if user is None or not user.active:
+            raise AppError(422, "adt.surgeon_not_found", {"value": raw})
+        return user.id
+
     async def _patient_or_404(self, patient_id: str) -> Patient:
         patient = await self.patients.get(patient_id)
         if patient is None:

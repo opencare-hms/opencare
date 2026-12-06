@@ -10,6 +10,10 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ### Risolto
 
+- Rotta duplicata `GET /patients/{id}/status/history`: era registrata sia nel
+  router pazienti sia in quello di stato, con due modelli di risposta diversi;
+  la seconda era irraggiungibile e generava un ID di operazione duplicato in
+  OpenAPI. Resta solo quella dei pazienti, usata dall'interfaccia.
 - Registrazione di un intervento ADT con il chirurgo indicato come username:
   il valore viene risolto nell'id utente della struttura e un chirurgo
   inesistente risponde `422 adt.surgeon_not_found` invece di un errore interno

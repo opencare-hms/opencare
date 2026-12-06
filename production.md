@@ -1,0 +1,261 @@
+# OpenCare in produzione
+
+Runbook per installare, aggiornare e gestire OpenCare su una VM Ubuntu (Oracle
+Cloud o altro provider). Riferimenti: [`README.md`](README.md),
+[`deploy/`](deploy), [`docs/01-architecture.md`](docs/01-architecture.md).
+
+## 1. Architettura di esercizio
+
+```
+browser ──HTTPS:443──> nginx ──/api/──> uvicorn 127.0.0.1:8000 ──> SQLite
+                          └── file statici (frontend/dist)          /opt/opencare/data
+```
+
+- **nginx**: termina TLS, serve la build statica di Vite, inoltra `/api/` all'API.
+- **uvicorn** (systemd `opencare-api`): un solo processo. SQLite serializza le
+  scritture, quindi più worker non aumentano la capacità e complicano i backup.
+- **SQLite** in `/opt/opencare/data/opencare.db` (journal WAL) e artefatti
+  (PDF firmati, backup) in `/opt/opencare/data/artifacts`.
+- **Chiave maestra** in `/opt/opencare/.env`: senza di essa i dati cifrati sono
+  illeggibili. Non esiste un default e non va persa.
+
+Percorsi fissi usati da unit e script:
+
+| Cosa | Percorso |
+|------|----------|
+| Codice | `/opt/opencare` |
+| Venv | `/opt/opencare/backend/.venv` |
+| Configurazione | `/opt/opencare/.env` (permessi `600`, proprietario `opencare`) |
+| Database e artefatti | `/opt/opencare/data` |
+| Build web | `/opt/opencare/frontend/dist` |
+| Unit systemd | `/etc/systemd/system/opencare-api.service` |
+| Sito nginx | `/etc/nginx/sites-available/opencare` |
+
+## 2. Prerequisiti
+
+### 2.1 Macchina
+
+- Ubuntu 24.04 LTS (Python 3.12 nei repository). Su 22.04 serve il PPA
+  `deadsnakes` per Python 3.12: non è supportato dallo script di installazione.
+- Minimo: 1 OCPU / 1 GB RAM / 20 GB disco. Consigliato per un presidio reale:
+  2 OCPU / 4 GB RAM e disco con snapshot giornalieri.
+- Fuso orario della VM su `Europe/Rome` (`sudo timedatectl set-timezone Europe/Rome`)
+  per allineare i timestamp nei log; il database registra comunque UTC.
+
+### 2.2 Rete (Oracle Cloud)
+
+1. **Security List** della subnet: ingress TCP 22 (solo dal proprio IP), 80 e 443
+   da `0.0.0.0/0`.
+2. **Firewall della VM**: le immagini Oracle hanno regole `iptables` con `REJECT`
+   finale. Lo script di installazione inserisce 80 e 443 in `INPUT 6` e salva le
+   regole con `netfilter-persistent` se presente.
+3. **IP pubblico**: è diverso dall'indirizzo dell'interfaccia rete
+   (`hostname -I`). Senza dominio si usa l'IP pubblico nella barra degli
+   indirizzi; con dominio serve un record DNS `A` verso l'IP pubblico.
+
+### 2.3 HTTPS obbligatorio
+
+In produzione (`OPENCARE_ENVIRONMENT=production`) il cookie di refresh è sempre
+`Secure`: su HTTP il browser lo scarta e la sessione non sopravvive al
+ricaricamento della pagina. L'installazione definitiva va fatta con dominio ed
+email per ottenere il certificato Let's Encrypt.
+
+## 3. Installazione
+
+```bash
+sudo mkdir -p /opt/opencare && sudo chown ubuntu:ubuntu /opt/opencare
+git clone https://github.com/opencare-hms/opencare.git /opt/opencare
+cd /opt/opencare
+sudo ./deploy/install-ubuntu.sh opencare.example.org admin@example.org
+```
+
+Lo script esegue, in ordine:
+
+1. installa `python3.12-venv`, `nginx`, `nodejs`, `npm`, `git` (e `certbot` +
+   `python3-certbot-nginx` se è indicato un dominio);
+2. crea l'utente di servizio `opencare` e prepara `/opt/opencare/data`;
+3. crea il venv e installa il backend (`pip install -e backend`);
+4. genera `/opt/opencare/.env` dal modello `deploy/env.production.example`, con
+   chiave maestra nuova e origine ammessa calcolata (HTTPS + dominio, oppure
+   HTTP + primo IP dell'interfaccia). Se `.env` esiste non lo tocca;
+5. applica le migrazioni (`opencare.cli init-db`) e crea ruoli, reparti,
+   struttura `SETUP01` e utente `admin` (`opencare.cli seed`), stampando la
+   password temporanea;
+6. compila il frontend (`npm ci && npm run build`);
+7. installa e avvia `opencare-api.service` e il sito nginx, disabilitando il
+   sito `default`;
+8. apre 80/443 nel firewall della VM;
+9. richiede il certificato e configura il redirect HTTPS;
+10. verifica `GET /api/v1/health` sull'API locale.
+
+Al termine: aprire `https://<dominio>`, codice struttura `SETUP01`, utente
+`admin`, password temporanea stampata dallo script, e cambiarla subito (il primo
+accesso la impone).
+
+### 3.1 Installazione senza dominio (solo prova)
+
+`sudo ./deploy/install-ubuntu.sh` senza argomenti configura HTTP. Serve solo per
+una verifica preliminare: la sessione non persiste al reload. Quando il DNS è
+pronto si ripete con dominio ed email.
+
+## 4. Configurazione (`/opt/opencare/.env`)
+
+| Variabile | Produzione | Note |
+|-----------|-----------|------|
+| `OPENCARE_ENVIRONMENT` | `production` | attiva cookie `Secure` e disattiva `/docs` |
+| `OPENCARE_MASTER_KEY` | base64 di 32 byte | generata dallo script; da conservare |
+| `OPENCARE_DATABASE_URL` | `sqlite+aiosqlite:////opt/opencare/data/opencare.db` | percorso assoluto |
+| `OPENCARE_ARTIFACT_DIR` | `/opt/opencare/data/artifacts` | PDF e backup |
+| `OPENCARE_ALLOWED_ORIGINS` | `["https://<dominio>"]` | mutazioni con `Origin` diverso → 403 |
+| `OPENCARE_DOCS_ENABLED` | `false` | in produzione la documentazione è comunque spenta |
+| `OPENCARE_ORGANIZATION_NAME` / `_LEGAL_NAME` | intestazione struttura | mostrati in interfaccia |
+
+Dopo ogni modifica al `.env`: `sudo systemctl restart opencare-api`.
+
+Se cambia l'indirizzo con cui si accede (nuovo dominio, IP), aggiornare
+`OPENCARE_ALLOWED_ORIGINS`, altrimenti login e mutazioni rispondono
+`403 auth.origin_forbidden`.
+
+## 5. Esercizio quotidiano
+
+```bash
+systemctl status opencare-api
+journalctl -u opencare-api -f
+journalctl -u opencare-api --since "1 hour ago" | grep -i error
+systemctl status nginx
+sudo nginx -t
+```
+
+- **Salute API**: `curl -fsS http://127.0.0.1:8000/api/v1/health`
+- **Catena di audit**: `cd /opt/opencare && sudo -u opencare backend/.venv/bin/python -m opencare.cli verify-audit`
+- **Spazio disco**: `df -h /opt/opencare` (i PDF firmati e i backup crescono).
+
+## 6. Backup e ripristino
+
+Cosa copiare:
+
+1. `/opt/opencare/.env` — contiene la chiave maestra: senza di essa il database è
+   inutilizzabile.
+2. `/opt/opencare/data/` — database, artefatti, backup interni.
+
+Backup consistente con il servizio attivo (SQLite WAL, nessun downtime):
+
+```bash
+sudo -u opencare bash -c '
+  sqlite3 /opt/opencare/data/opencare.db ".backup /opt/opencare/data/opencare.db.bak"
+'
+sudo tar -C /opt/opencare -czf /var/backups/opencare-$(date +%F).tar.gz .env data
+```
+
+(Se `sqlite3` non è installato: `sudo apt-get install -y sqlite3`.)
+
+Ripristino, a servizio fermo:
+
+```bash
+sudo systemctl stop opencare-api
+sudo -u opencare cp /var/backups/opencare.db.bak /opt/opencare/data/opencare.db
+sudo systemctl start opencare-api
+```
+
+L'app produce anche backup cifrati interni (`POST /api/v1/admin/backup`) che si
+ripristinano con `backend/.venv/bin/python -m opencare.cli restore-backup --id <id>`
+a servizio fermo. Verificare periodicamente che un ripristino funzioni: un
+backup mai provato non è un backup.
+
+## 7. Aggiornamento
+
+```bash
+cd /opt/opencare
+sudo -u opencare git pull
+sudo -u opencare backend/.venv/bin/python -m pip install -e "backend"
+sudo -u opencare backend/.venv/bin/python -m opencare.cli init-db
+sudo -u opencare bash -c "cd /opt/opencare/frontend && npm ci && npm run build"
+sudo systemctl restart opencare-api
+curl -fsS http://127.0.0.1:8000/api/v1/health
+```
+
+- `init-db` è idempotente: applica solo le migrazioni mancanti.
+- Il riavvio dell'API costa pochi secondi; nginx continua a servire l'interfaccia
+  e le richieste falliscono solo durante il riavvio.
+- Prima di aggiornare, fare un backup (§6) e leggere `CHANGELOG.md`.
+
+## 8. Sicurezza
+
+- `admin` è solo per la configurazione: creare utenti nominali con i ruoli
+  necessari (Amministrazione → Utenti) e disattivare gli account non usati.
+- `OPENCARE_PASSWORD_MIN_LENGTH=12`, blocco dopo 5 tentativi per 5 minuti,
+  refresh token ruotati con rilevamento del riuso: non allentare questi valori.
+- Il break-the-glass richiede un motivo lungo almeno 30 caratteri ed è tracciato.
+- L'audit è append-only con catena di hash: `verify-audit` va eseguito
+  periodicamente e conservato il risultato.
+- Non esporre mai la porta 8000: deve restare in ascolto su `127.0.0.1`.
+- SSH: solo chiave, `PasswordAuthentication no`, accesso ristretto all'IP
+  dell'amministratore nella Security List.
+- Conservare copia offline della chiave maestra in un posto sicuro (non su una
+  macchina raggiungibile dal server).
+
+## 9. Limiti noti
+
+- **SQLite**: adatto a un presidio singolo e a poche decine di utenti
+  concorrenti. Non è pensato per più istanze dell'API sullo stesso database.
+- **Multi-struttura parziale**: strutture, utenti, ruoli e accessi sono separati;
+  pazienti e dati clinici non sono ancora partizionati per struttura.
+- **Nessun servizio di posta**: notifiche e comunicazioni restano nel sistema.
+- **Log applicativi** su stdout (`journalctl`): nessuna rotazione su file da
+  gestire, ma nessun log centralizzato.
+
+## 10. Problemi frequenti
+
+| Sintomo | Causa | Rimedio |
+|---------|-------|---------|
+| 502 Bad Gateway | API ferma o in errore | `systemctl status opencare-api`, `journalctl -u opencare-api -n 50` |
+| Login ok ma sessione persa al reload | HTTP senza TLS | installare il certificato (§3) |
+| `403 auth.origin_forbidden` | origine non in `OPENCARE_ALLOWED_ORIGINS` | aggiornare `.env` e riavviare l'API |
+| Pagina bianca / rotte interne 404 | build assente o nginx senza `try_files` | `npm run build`, `sudo nginx -t` |
+| `500` su una scrittura | vincolo del database | controllare i log: l'API registra stack e `request_id`; riportare nel ticket con l'ora |
+| `Permission denied` su `data/` | proprietario errato dopo un ripristino | `sudo chown -R opencare:opencare /opt/opencare/data` |
+| Certificato non rinnovato | `certbot` timer disabilitato | `sudo systemctl status certbot.timer`, `sudo certbot renew --dry-run` |
+
+## 11. Checklist di go-live
+
+- [ ] VM Ubuntu 24.04 aggiornata (`apt upgrade`), timezone `Europe/Rome`
+- [ ] Security List: 22 dal proprio IP, 80 e 443 aperti
+- [ ] DNS `A` punta all'IP pubblico; certificato Let's Encrypt attivo e redirect HTTPS
+- [ ] `.env` con `ENVIRONMENT=production`, origine corretta, permessi `600`
+- [ ] Chiave maestra copiata in luogo sicuro
+- [ ] Password di `admin` cambiata; utenti nominali creati; account di test rimossi
+- [ ] `verify-audit` eseguito con esito positivo
+- [ ] Backup schedulato e **ripristino provato** su una copia
+- [ ] `journalctl -u opencare-api` senza errori dopo una sessione di prova
+- [ ] Prova completa dei flussi: paziente → ricovero → referto → documento →
+      dimissione, più pronto soccorso, laboratorio, radiologia e cassa
+
+## 12. Verifica prima della messa in servizio
+
+Sulla VM, dall'installazione appena fatta:
+
+```bash
+cd /opt/opencare/backend
+.venv/bin/python -m pytest -q                 # 165 test, circa 5 minuti
+.venv/bin/python -m ruff check opencare tests migrations
+cd /opt/opencare/frontend && npm run build
+```
+
+La suite copre i flussi completi di ogni modulo (anagrafica, ADT, pronto
+soccorso, referti, documenti, protocollo e flussi, laboratorio, radiologia,
+ambulatorio, farmacia, materno-infantile, cassa, statistiche, amministrazione,
+strutture, audit e permessi). Con `coverage run -m pytest` la copertura misurata
+dei router API è del 75% delle righe; le righe non coperte sono quasi tutte
+rami di errore (400/409) e validazioni, non azioni principali.
+
+Oltre alla suite, in fase di sviluppo sono state provate via HTTP, su un
+database temporaneo, le azioni che i test non toccavano: esenzioni e convenzioni,
+listini, ticket, incasso e chiusura conto, fattura e ricevuta PDF, sessioni di
+cassa, notifiche, scadenze di conformità, archivio con tag, regole e\nesecuzione di conservazione, flussi SDO (creazione, validazione, download,
+chiusura), sequenze di protocollo, backup amministrativi, farmacia (fornitori,
+articoli, lotti, movimenti, soglie, kit di emergenza) e catalogo di laboratorio
+con intervalli di riferimento. Tutte hanno risposto come atteso dopo la
+correzione dei vincoli di payload.
+
+Prima del go-live è comunque obbligatoria una prova manuale dei flussi
+principali dall'interfaccia (§11), con un utente per ruolo e non con `admin`.

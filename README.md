@@ -18,6 +18,8 @@ di dominio, che non sono proteggibili.
 - Changelog: [`CHANGELOG.md`](CHANGELOG.md) — versione corrente **0.1.0**
 - Come contribuire: [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - Come citare il software: [`CITATION.cff`](CITATION.cff)
+- Esercizio in produzione (installazione, backup, aggiornamenti, go-live):
+  [`production.md`](production.md)
 - Documentazione di progetto: [`docs/`](docs) e riepiloghi di fase in [`steps/`](steps)
 
 ## Stato

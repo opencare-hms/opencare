@@ -10,7 +10,6 @@ from opencare.schemas.status import (
     BoardOut,
     LocateOut,
     StatusEventOut,
-    StatusHistoryOut,
 )
 from opencare.services.auth import Authentication
 from opencare.services.status import StatusService
@@ -47,15 +46,4 @@ async def status_events(
     del authentication
     rows = await service.events(since=since, limit=limit)
     return [StatusEventOut(**row) for row in rows]
-
-
-@router.get("/patients/{patient_id}/status/history", response_model=StatusHistoryOut)
-async def status_history(
-    patient_id: str,
-    limit: int = Query(default=50, ge=1, le=200),
-    authentication: Authentication = Depends(require_permission("patient.read")),
-    service: StatusService = Depends(get_status_service),
-) -> StatusHistoryOut:
-    del authentication
-    return StatusHistoryOut(**await service.history(patient_id=patient_id, limit=limit))
 

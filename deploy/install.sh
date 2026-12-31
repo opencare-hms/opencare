@@ -89,7 +89,16 @@ DUCKDNS_SUB=""
 DUCKDNS_TOKEN=""
 case "$DOMAIN" in
     *.duckdns.org)
+        # DuckDNS aggiorna solo il nome registrato, cioè la parte subito prima
+        # di .duckdns.org. Un nome più lungo (es. opencare.mio.duckdns.org) usa
+        # lo stesso record per wildcard: l'IP si aggiorna su mio.duckdns.org.
         DUCKDNS_SUB="${DOMAIN%.duckdns.org}"
+        DUCKDNS_BASE="${DUCKDNS_SUB##*.}"
+        if [ "$DUCKDNS_BASE" != "$DUCKDNS_SUB" ]; then
+            printf '\nDuckDNS: %s risolve come %s.duckdns.org (wildcard), quindi aggiorno\n' "$DOMAIN" "$DUCKDNS_BASE"
+            printf "l'IP di %s.duckdns.org: quel nome deve già esistere sul tuo account.\n" "$DUCKDNS_BASE"
+            DUCKDNS_SUB="$DUCKDNS_BASE"
+        fi
         printf '\nDuckDNS: per %s.duckdns.org serve il token del tuo account (lo trovi\n' "$DUCKDNS_SUB"
         printf 'nella pagina di duckdns.org dopo la password).\n'
         read -r -s -p "Token DuckDNS (vuoto = aggiorno l'IP a mano dal sito): " DUCKDNS_TOKEN </dev/tty
@@ -139,7 +148,7 @@ if [ -n "$DUCKDNS_SUB" ] && [ -n "$DUCKDNS_TOKEN" ]; then
     say "DuckDNS"
     if curl -fsS "https://www.duckdns.org/update?domains=${DUCKDNS_SUB}&token=${DUCKDNS_TOKEN}&ip=" \
         | grep -q '^OK'; then
-        ok "indirizzo $DOMAIN puntato all'IP pubblico di questa macchina"
+        ok "indirizzo ${DUCKDNS_SUB}.duckdns.org puntato all'IP pubblico di questa macchina"
     else
         warn "DuckDNS ha rifiutato l'aggiornamento: controlla nome e token"
     fi

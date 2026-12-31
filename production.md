@@ -70,7 +70,10 @@ pacchetti e aggiornamenti).
    WireGuard (Windows, Android, iOS).
 3. **IP pubblico**: è diverso dall'indirizzo dell'interfaccia rete
    (`hostname -I`). Con un dominio serve un record DNS `A` verso l'IP pubblico
-   (con DuckDNS lo aggiorna `install.sh`).
+   (con DuckDNS lo aggiorna `install.sh`). Con DuckDNS si può usare anche un
+   nome più lungo, per esempio `opencare.mionome.duckdns.org`: DuckDNS lo
+   risolve con lo stesso record di `mionome.duckdns.org` (wildcard), che deve
+   già esistere nell'account. `install.sh` aggiorna l'IP di `mionome.duckdns.org`.
 
 ### 2.3 HTTPS obbligatorio
 

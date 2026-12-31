@@ -8,6 +8,10 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ## [Non rilasciato]
 
+### Aggiunto
+
+- Pagina "OpenCare è accessibile solo tramite VPN" (`deploy/vpn-required.html`) al posto del 403 di nginx per chi non è nella VPN (HTTP 403, stesso codice).
+
 ### Risolto
 
 - Accesso via VPN su Oracle: regole `DNAT` in `PREROUTING` per 80 e 443 da

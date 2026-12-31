@@ -10,6 +10,10 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ### Risolto
 
+- Accesso via VPN su Oracle: regole `DNAT` in `PREROUTING` per 80 e 443 da
+  `wg0` verso l'IP pubblico, così il traffico VPN resta sulla VM e nginx vede
+  `10.66.66.x` (prima usciva dal gateway e rientrava con l'IP privato → 403).
+  Regole salvate con `netfilter-persistent` e in `PostUp`/`PostDown` di `wg0.conf`.
 - Dispositivi WireGuard con tunnel diviso (`AllowedIPs = 10.66.66.0/24,
   IP pubblico del server/32`): con la VPN attiva Internet continua a funzionare
   e nella VPN passa solo il traffico di OpenCare. Prima era `0.0.0.0/0` e senza

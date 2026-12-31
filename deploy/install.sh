@@ -322,6 +322,52 @@ else
     ok "wg0.conf esistente: conservo chiavi e dispositivi"
 fi
 
+# Su Oracle l'IP pubblico non sta sulla scheda di rete della VM: senza questa
+# regola il traffico VPN verso il dominio esce dal gateway e rientra con
+# sorgente l'IP privato, e nginx lo rifiuta (403). La DNAT lo tiene in locale.
+PUBLIC_IP=""
+if [ -n "$DOMAIN" ]; then
+    PUBLIC_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"
+fi
+if [ -n "$PUBLIC_IP" ]; then
+    python3 - "$WG_DIR/wg0.conf" "$PUBLIC_IP" "$WG_SERVER" <<'PY'
+import sys
+
+path, public_ip, server = sys.argv[1], sys.argv[2], sys.argv[3]
+text = open(path, encoding="utf-8").read()
+if "# opencare-dnat" in text:
+    sys.exit(0)
+insert = (
+    "# opencare-dnat: traffico VPN verso l'IP pubblico trattato in locale\n"
+    f"PostUp = iptables -t nat -C PREROUTING -i %i -d {public_ip} -p tcp --dport 80 -j DNAT --to-destination {server} 2>/dev/null || iptables -t nat -I PREROUTING 1 -i %i -d {public_ip} -p tcp --dport 80 -j DNAT --to-destination {server}\n"
+    f"PostUp = iptables -t nat -C PREROUTING -i %i -d {public_ip} -p tcp --dport 443 -j DNAT --to-destination {server} 2>/dev/null || iptables -t nat -I PREROUTING 1 -i %i -d {public_ip} -p tcp --dport 443 -j DNAT --to-destination {server}\n"
+    f"PostDown = iptables -t nat -D PREROUTING -i %i -d {public_ip} -p tcp --dport 80 -j DNAT --to-destination {server} 2>/dev/null || true; iptables -t nat -D PREROUTING -i %i -d {public_ip} -p tcp --dport 443 -j DNAT --to-destination {server} 2>/dev/null || true\n"
+)
+lines = text.splitlines(keepends=True)
+out, done = [], False
+for line in lines:
+    out.append(line)
+    if not done and line.startswith("Address = "):
+        out.append(insert)
+        done = True
+if not done:
+    sys.exit(1)
+open(path, "w", encoding="utf-8").write("".join(out))
+PY
+    for port in 80 443; do
+        iptables -t nat -C PREROUTING -i wg0 -d "$PUBLIC_IP" -p tcp --dport "$port" \
+            -j DNAT --to-destination "$WG_SERVER" 2>/dev/null \
+            || iptables -t nat -I PREROUTING 1 -i wg0 -d "$PUBLIC_IP" -p tcp --dport "$port" \
+                -j DNAT --to-destination "$WG_SERVER"
+    done
+    if command -v netfilter-persistent >/dev/null 2>&1; then
+        netfilter-persistent save >/dev/null 2>&1 || true
+    fi
+    ok "accesso VPN a https://$DOMAIN instradato in locale (DNAT su $WG_SERVER)"
+else
+    [ -z "$DOMAIN" ] || warn "non risolvo $DOMAIN: DNAT per la VPN non aggiunta"
+fi
+
 systemctl enable --now wg-quick@wg0
 systemctl is-active --quiet wg-quick@wg0 || die "WireGuard non parte: journalctl -u wg-quick@wg0"
 

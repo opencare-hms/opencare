@@ -76,6 +76,13 @@ pacchetti e aggiornamenti).
    Se con la VPN attiva OpenCare dà ancora `403` e Internet non va, il tunnel
    non passa: controlla `sudo wg show` (deve mostrare `latest handshake` e
    traffico) e che UDP 51820 sia in cima a `INPUT` prima del `REJECT`.
+3. **Accesso VPN all'IP pubblico (Oracle)**: su Oracle l'IP pubblico non sta
+   sulla scheda di rete della VM. Senza correzione il traffico VPN verso il
+   dominio esce dal gateway e rientra con sorgente l'IP privato: nginx lo
+   rifiuta con `403`. `install.sh` aggiunge due regole `DNAT` in `PREROUTING`
+   (porte 80 e 443 da `wg0` verso `134.98.128.230` → `10.66.66.1`), le salva
+   con `netfilter-persistent` e le mette in `PostUp`/`PostDown` di `wg0.conf`.
+   Verifica: `sudo iptables -t nat -S PREROUTING | grep DNAT`.
 3. **IP pubblico**: è diverso dall'indirizzo dell'interfaccia rete
    (`hostname -I`). Con un dominio serve un record DNS `A` verso l'IP pubblico
    (con DuckDNS lo aggiorna `install.sh`). Con DuckDNS si può usare anche un

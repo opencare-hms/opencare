@@ -68,7 +68,14 @@ pacchetti e aggiornamenti).
    `/etc/wireguard/wg0.conf` (server `10.66.66.1`, MASQUERADE verso l'interfaccia
    della VM) e attiva `wg-quick@wg0`. I dispositivi si aggiungono con
    `sudo ./deploy/wg-add-client.sh NOME`, che stampa file e QR per l'app
-   WireGuard (Windows, Android, iOS).
+   WireGuard (Windows, Android, iOS). I dispositivi nascono con il **tunnel
+   diviso**: `AllowedIPs = 10.66.66.0/24, <IP pubblico del server>/32`, quindi
+   nella VPN passa solo il traffico di OpenCare e il resto di Internet resta
+   diretto. Per mandare tutto nella VPN basta cambiare quella riga in
+   `AllowedIPs = 0.0.0.0/0`: il server ha già `ip_forward` e `MASQUERADE`.
+   Se con la VPN attiva OpenCare dà ancora `403` e Internet non va, il tunnel
+   non passa: controlla `sudo wg show` (deve mostrare `latest handshake` e
+   traffico) e che UDP 51820 sia in cima a `INPUT` prima del `REJECT`.
 3. **IP pubblico**: è diverso dall'indirizzo dell'interfaccia rete
    (`hostname -I`). Con un dominio serve un record DNS `A` verso l'IP pubblico
    (con DuckDNS lo aggiorna `install.sh`). Con DuckDNS si può usare anche un

@@ -52,6 +52,21 @@ if [ -z "$ENDPOINT" ]; then
     exit 1
 fi
 
+# Tunnel diviso: nella VPN passa solo il traffico verso OpenCare (rete VPN e
+# IP pubblico del server); il resto di Internet resta diretto e funziona come
+# sempre. Chi vuole tutto nella VPN può mettere AllowedIPs = 0.0.0.0/0.
+if [[ "$ENDPOINT" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    ENDPOINT_IP="$ENDPOINT"
+else
+    ENDPOINT_IP="$(getent ahostsv4 "$ENDPOINT" 2>/dev/null | awk '{print $1; exit}' || true)"
+fi
+ALLOWED_IPS="10.66.66.0/24"
+if [ -n "$ENDPOINT_IP" ]; then
+    ALLOWED_IPS="$ALLOWED_IPS, ${ENDPOINT_IP}/32"
+else
+    echo "Attenzione: non risolvo $ENDPOINT in un IPv4; nella VPN andrà solo 10.66.66.0/24." >&2
+fi
+
 install -d -m 700 "$WG_DIR/clients"
 CONF="$WG_DIR/clients/$NAME.conf"
 
@@ -96,7 +111,7 @@ CLIENT_PUB="$(printf '%s' "$CLIENT_KEY" | wg pubkey)"
     echo "[Peer]"
     echo "PublicKey = $(cat "$WG_DIR/server.pub")"
     echo "Endpoint = ${ENDPOINT}:${WG_PORT}"
-    echo "AllowedIPs = 0.0.0.0/0"
+    echo "AllowedIPs = $ALLOWED_IPS"
     echo "PersistentKeepalive = 25"
 } > "$CONF"
 chmod 600 "$CONF"

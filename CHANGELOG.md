@@ -10,6 +10,10 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ### Risolto
 
+- Dispositivi WireGuard con tunnel diviso (`AllowedIPs = 10.66.66.0/24,
+  IP pubblico del server/32`): con la VPN attiva Internet continua a funzionare
+  e nella VPN passa solo il traffico di OpenCare. Prima era `0.0.0.0/0` e senza
+  inoltro funzionante restava tutto bloccato.
 - Firewall della VM: le regole `ACCEPT` per 80/443 TCP e 51820 UDP vengono
   inserite in cima a `INPUT`, prima del `REJECT` finale delle immagini Oracle;
   prima andavano a `INPUT 6` e con meno di sei regole finivano dopo il `REJECT`.

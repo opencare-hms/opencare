@@ -29,6 +29,9 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 - Client desktop Windows (`windows-client/`): finestra WebView2 che apre
   OpenCare, chiede l'indirizzo del server al primo avvio, `build.bat` per
   produrre `OpenCareClient.exe`.
+- Installazione con DuckDNS: se il dominio è `*.duckdns.org`, `install.sh`
+  chiede il token (input nascosto), aggiorna subito l'IP pubblico e installa un
+  cron ogni 5 minuti in `/etc/cron.d/opencare-duckdns` (leggibile solo da root).
 
 ### Modificato
 

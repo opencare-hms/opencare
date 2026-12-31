@@ -84,6 +84,19 @@ if [ -n "$DOMAIN" ]; then
     warn "Prima di continuare il dominio deve già puntare a questa macchina (record A)."
 fi
 
+# DuckDNS: con i nomi *.duckdns.org l'IP si aggiorna dal token dell'account.
+DUCKDNS_SUB=""
+DUCKDNS_TOKEN=""
+case "$DOMAIN" in
+    *.duckdns.org)
+        DUCKDNS_SUB="${DOMAIN%.duckdns.org}"
+        printf '\nDuckDNS: per %s.duckdns.org serve il token del tuo account (lo trovi\n' "$DUCKDNS_SUB"
+        printf 'nella pagina di duckdns.org dopo la password).\n'
+        read -r -s -p "Token DuckDNS (vuoto = aggiorno l'IP a mano dal sito): " DUCKDNS_TOKEN </dev/tty
+        printf '\n'
+        ;;
+esac
+
 ADMIN_USER=""
 read -r -p "Nome utente amministratore [admin]: " ADMIN_USER </dev/tty
 ADMIN_USER="${ADMIN_USER:-admin}"
@@ -115,6 +128,23 @@ ok "python3.12, nginx, node, npm, sqlite3"
 if [ -n "$DOMAIN" ]; then
     apt-get install -y -qq certbot python3-certbot-nginx >/dev/null
     ok "certbot"
+fi
+
+if [ -n "$DUCKDNS_SUB" ] && [ -n "$DUCKDNS_TOKEN" ]; then
+    say "DuckDNS"
+    if curl -fsS "https://www.duckdns.org/update?domains=${DUCKDNS_SUB}&token=${DUCKDNS_TOKEN}&ip=" \
+        | grep -q '^OK'; then
+        ok "indirizzo $DOMAIN puntato all'IP pubblico di questa macchina"
+    else
+        warn "DuckDNS ha rifiutato l'aggiornamento: controlla nome e token"
+    fi
+    cat > /etc/cron.d/opencare-duckdns <<EOF
+SHELL=/bin/sh
+*/5 * * * * root curl -fsS "https://www.duckdns.org/update?domains=${DUCKDNS_SUB}&token=${DUCKDNS_TOKEN}&ip=" >/dev/null 2>&1
+EOF
+    chmod 600 /etc/cron.d/opencare-duckdns
+    ok "IP aggiornato ogni 5 minuti (token in /etc/cron.d/opencare-duckdns, solo root)"
+    sleep 5
 fi
 
 # --- utente e cartelle ----------------------------------------------------

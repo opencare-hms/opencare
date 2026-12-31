@@ -26,6 +26,18 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
   TLS opzionale Let's Encrypt e modello di `.env` con percorsi assoluti.
 - Sezione del README "Installazione in produzione" con prerequisiti della VM,
   aggiornamento, log e copia dei dati.
+- Client desktop Windows (`windows-client/`): finestra WebView2 che apre
+  OpenCare, chiede l'indirizzo del server al primo avvio, `build.bat` per
+  produrre `OpenCareClient.exe`.
+
+### Modificato
+
+- Nella struttura di setup `SETUP01` il menu laterale mostra solo
+  amministrazione del sistema: gruppi "Amministrazione del sistema" (Strutture,
+  Utenti, Ruoli e permessi, Reparti e letti) e "Sicurezza e configurazione"
+  (Registro di audit, Sistema e backup, Profilo) al posto di "Area clinica" e
+  "Documentazione"; la ricerca pazienti non compare. La pagina Amministrazione
+  accetta `?tab=` per aprire direttamente la scheda.
 
 ## [0.1.0] - 2026-12-01
 

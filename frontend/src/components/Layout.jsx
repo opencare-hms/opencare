@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../lib/auth.jsx";
 import { initials, humanize } from "../lib/format.js";
@@ -63,16 +63,38 @@ const GROUPS = [
   },
 ];
 
-const ALL_ITEMS = GROUPS.flatMap((group) => group.items);
+// Struttura di setup (SETUP01): solo amministrazione del sistema, niente aree cliniche.
+const SETUP_GROUPS = [
+  {
+    label: "Amministrazione del sistema",
+    items: [
+      { to: "/strutture", label: "Strutture", icon: IconHospital },
+      { to: "/amministrazione?tab=users", label: "Utenti", icon: IconUsers },
+      { to: "/amministrazione?tab=roles", label: "Ruoli e permessi", icon: IconUser },
+      { to: "/amministrazione?tab=structure", label: "Reparti e letti", icon: IconBed },
+    ],
+  },
+  {
+    label: "Sicurezza e configurazione",
+    items: [
+      { to: "/amministrazione?tab=audit", label: "Registro di audit", icon: IconDocument },
+      { to: "/amministrazione?tab=system", label: "Sistema e backup", icon: IconSettings },
+      { to: "/profilo", label: "Profilo", icon: IconUser },
+    ],
+  },
+];
 
-function titleFor(pathname) {
+const ALL_ITEMS = [...GROUPS, ...SETUP_GROUPS].flatMap((group) => group.items);
+
+function titleFor(pathname, search) {
+  const current = `${pathname}${search}`;
   const match = [...ALL_ITEMS]
     .sort((a, b) => b.to.length - a.to.length)
-    .find(
-      (item) =>
-        pathname === item.to ||
-        (item.to !== "/" && pathname.startsWith(`${item.to}/`)),
-    );
+    .find((item) => {
+      const [base, query] = item.to.split("?");
+      if (query) return current === item.to;
+      return pathname === base || (base !== "/" && pathname.startsWith(`${base}/`));
+    });
   return match?.label ?? "OpenCare";
 }
 
@@ -91,16 +113,19 @@ export default function Layout() {
   const structureName = user?.structure?.name ?? "OpenCare";
   const structureCode = user?.structure?.code ?? "";
   const isSetup = structureCode === "SETUP01";
-  const groups = GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => !item.setupOnly || isSetup),
-  }));
+  const groups = isSetup
+    ? SETUP_GROUPS
+    : GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => !item.setupOnly || isSetup),
+      }));
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
   const [now, setNow] = useState(() => new Date());
   const location = useLocation();
   const navigate = useNavigate();
-  const title = titleFor(location.pathname);
+  const title = titleFor(location.pathname, location.search);
+  const current = `${location.pathname}${location.search}`;
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30000);
@@ -169,24 +194,30 @@ export default function Layout() {
                   {group.label}
                 </p>
                 <div className="p-[2px]">
-                  {group.items.map(({ to, label, icon: Icon, end }) => (
-                    <NavLink
-                      key={to}
-                      to={to}
-                      end={end}
-                      onClick={() => setOpen(false)}
-                      className={({ isActive }) =>
-                        `flex items-center gap-1.5 px-1.5 py-[3px] text-[12px] leading-tight ${
+                  {group.items.map(({ to, label, icon: Icon, end }) => {
+                    const [base, query] = to.split("?");
+                    const isActive = query
+                      ? current === to
+                      : end
+                        ? location.pathname === base
+                        : location.pathname === base ||
+                          location.pathname.startsWith(`${base}/`);
+                    return (
+                      <Link
+                        key={to}
+                        to={to}
+                        onClick={() => setOpen(false)}
+                        className={`flex items-center gap-1.5 px-1.5 py-[3px] text-[12px] leading-tight ${
                           isActive
                             ? "bg-[#316ac5] font-bold text-white"
                             : "text-black hover:bg-[#dbe4f1]"
-                        }`
-                      }
-                    >
-                      <Icon className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{label}</span>
-                    </NavLink>
-                  ))}
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{label}</span>
+                      </Link>
+                    );
+                  })}
                 </div>
               </div>
             ))}
@@ -240,16 +271,18 @@ export default function Layout() {
               {title}
             </h1>
 
-            <form onSubmit={submitSearch} className="relative ml-auto hidden md:block">
-              <IconSearch className="pointer-events-none absolute left-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#55534c]" />
-              <input
-                type="search"
-                value={term}
-                onChange={(event) => setTerm(event.target.value)}
-                placeholder="Cerca paziente (cognome, nome, cartella)…"
-                className="field-input w-64 py-0 pl-6 pr-2"
-              />
-            </form>
+            {!isSetup ? (
+              <form onSubmit={submitSearch} className="relative ml-auto hidden md:block">
+                <IconSearch className="pointer-events-none absolute left-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#55534c]" />
+                <input
+                  type="search"
+                  value={term}
+                  onChange={(event) => setTerm(event.target.value)}
+                  placeholder="Cerca paziente (cognome, nome, cartella)…"
+                  className="field-input w-64 py-0 pl-6 pr-2"
+                />
+              </form>
+            ) : null}
 
             <div className="ml-auto flex items-center gap-1.5 md:ml-1">
               <span className="hidden text-[11px] text-[#2a2926] sm:block">

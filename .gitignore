@@ -30,3 +30,7 @@ storage/
 # Frontend
 node_modules/
 dist/
+
+# Client Windows (PyInstaller)
+build/
+*.spec

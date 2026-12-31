@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import ActionDialog from "../components/ActionDialog.jsx";
 import DataTable from "../components/DataTable.jsx";
@@ -41,8 +42,21 @@ function userFields(roleOptions, departmentOptions) {
   ];
 }
 
+const TAB_IDS = ["users", "roles", "audit", "structure", "system"];
+
 export default function AdminPage() {
-  const [tab, setTab] = useState("users");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const tab = TAB_IDS.includes(requestedTab) ? requestedTab : "users";
+  function setTab(next) {
+    const params = new URLSearchParams(searchParams);
+    if (next === "users") {
+      params.delete("tab");
+    } else {
+      params.set("tab", next);
+    }
+    setSearchParams(params, { replace: true });
+  }
   const [userQuery, setUserQuery] = useState("");
   const [createUser, setCreateUser] = useState(false);
   const [rolesFor, setRolesFor] = useState(null);

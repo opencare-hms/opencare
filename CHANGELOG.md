@@ -10,6 +10,9 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ### Risolto
 
+- Avvisi di `setuptools` durante `pip install -e backend` ("`project.license` as a
+  TOML table is deprecated"): `backend/pyproject.toml` usa ora la stringa SPDX
+  `license = "AGPL-3.0-or-later"` e richiede `setuptools>=77`.
 - Installazione ferma a "Pacchetti di sistema": `apt-get` ora mostra
   l'avanzamento (prima l'output era nascosto), aspetta il rilascio del lucchetto
   di `dpkg` fino a 5 minuti, non pone domande sui file di configurazione e

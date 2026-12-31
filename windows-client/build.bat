@@ -28,7 +28,16 @@ echo Compilo l'eseguibile...
   --collect-all clr_loader ^
   client.py || exit /b 1
 
+if not exist "dist\OpenCareClient.exe" (
+  echo.
+  echo ERRORE: PyInstaller non ha creato dist\OpenCareClient.exe.
+  echo Il file build\OpenCareClient\OpenCareClient.pkg e solo un passaggio interno:
+  echo leggi gli errori qui sopra e riprova.
+  exit /b 1
+)
+
 echo.
 echo Fatto: "%cd%\dist\OpenCareClient.exe"
+echo (build\OpenCareClient\OpenCareClient.pkg e un file temporaneo: non serve)
 echo Controllo rapido: "%cd%\dist\OpenCareClient.exe" --selftest
 endlocal

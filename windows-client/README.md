@@ -19,6 +19,9 @@ windows-client\dist\OpenCareClient.exe
 L'eseguibile è un file unico, non serve Python sulla macchina che lo usa.
 Copia `OpenCareClient.exe` dove vuoi (per esempio sul Desktop).
 
+Il file `build\OpenCareClient\OpenCareClient.pkg` è solo un passaggio interno
+di PyInstaller: non è l'eseguibile e si può ignorare.
+
 ## Usare il client
 
 Prima di aprire il client attiva il tunnel **WireGuard** (app WireGuard per
@@ -31,6 +34,10 @@ Windows): senza VPN il server non risponde.
    `%APPDATA%\OpenCare\client.json`.
 3. Si apre la finestra di OpenCare: si accede con utente, password e codice
    struttura come dal browser.
+
+In basso a destra della finestra c'è il tasto **Ricarica** (funziona anche
+con F5 o Ctrl+R): se il client mostra il messaggio "serve la VPN" o un errore,
+attiva WireGuard e premi **Ricarica**.
 
 Da riga di comando:
 

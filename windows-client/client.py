@@ -25,6 +25,32 @@ WINDOW_TITLE = "OpenCare — Gestionale ospedaliero"
 WINDOW_SIZE = (1280, 820)
 MIN_SIZE = (960, 600)
 
+# Tasto "Ricarica" in basso a destra, dentro ogni pagina (anche quella
+# "serve la VPN"): dopo aver attivato WireGuard basta un clic.
+RELOAD_BUTTON_JS = r"""
+(function () {
+  if (document.getElementById('opencare-reload-host')) return;
+  const host = document.createElement('div');
+  host.id = 'opencare-reload-host';
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `
+    <style>
+      button {
+        position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;
+        display: flex; align-items: center; gap: 6px; cursor: pointer;
+        font: 600 13px "Segoe UI", Tahoma, sans-serif; color: #fff;
+        background: #0f6cbd; border: 1px solid #0b5394; border-radius: 6px;
+        padding: 8px 14px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+      }
+      button:hover { background: #115ea3; }
+      button:active { background: #0b5394; }
+    </style>
+    <button type="button" title="Ricarica la pagina (F5)">&#8635; Ricarica</button>`;
+  root.querySelector('button').addEventListener('click', () => window.location.reload());
+  document.documentElement.appendChild(host);
+})();
+"""
+
 SETUP_HTML = """<!doctype html>
 <html lang="it">
 <head>
@@ -234,13 +260,14 @@ def main(argv: list[str] | None = None) -> int:
         if url is None:
             return 0
 
-    webview.create_window(
+    window = webview.create_window(
         WINDOW_TITLE,
         url,
         width=WINDOW_SIZE[0],
         height=WINDOW_SIZE[1],
         min_size=MIN_SIZE,
     )
+    window.events.loaded += lambda w: w.evaluate_js(RELOAD_BUTTON_JS)
     webview.start()
     return 0
 

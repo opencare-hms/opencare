@@ -10,6 +10,7 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ### Aggiunto
 
+- Client Windows: tasto **Ricarica** in basso a destra (per ricaricare dopo aver attivato WireGuard); `build.bat` controlla che `dist\OpenCareClient.exe` esista e spiega che `build\OpenCareClient\OpenCareClient.pkg` è solo un file temporaneo.
 - Pagina "OpenCare è accessibile solo tramite VPN" (`deploy/vpn-required.html`) al posto del 403 di nginx per chi non è nella VPN (HTTP 403, stesso codice).
 
 ### Risolto

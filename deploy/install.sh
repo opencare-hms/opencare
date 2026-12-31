@@ -134,13 +134,25 @@ fi
 # --- pacchetti ------------------------------------------------------------
 say "Pacchetti di sistema"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq python3.12-venv nginx curl ca-certificates nodejs npm git sqlite3 \
-    wireguard qrencode >/dev/null
+export NEEDRESTART_MODE=a
+APT_OPTS=(-o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef
+    -o Dpkg::Options::=--force-confold -o Acquire::http::Timeout=30
+    -o Acquire::https::Timeout=30 -o Acquire::Retries=2)
+printf "   Aggiorno l'elenco dei pacchetti (puo' richiedere un minuto)...\n"
+if ! apt-get update -q "${APT_OPTS[@]}"; then
+    die "aggiornamento dei pacchetti non riuscito: controlla la connessione a Internet della macchina"
+fi
+printf "   Installo i pacchetti (puo' richiedere qualche minuto)...\n"
+if ! apt-get install -y -q "${APT_OPTS[@]}" python3.12-venv nginx curl ca-certificates \
+    nodejs npm git sqlite3 wireguard qrencode; then
+    die "installazione dei pacchetti non riuscita: riprova lo script; se un altro aggiornamento e' in corso, attendi qualche minuto"
+fi
 ok "python3.12, nginx, node, npm, sqlite3, wireguard, qrencode"
 
 if [ -n "$DOMAIN" ]; then
-    apt-get install -y -qq certbot >/dev/null
+    if ! apt-get install -y -q "${APT_OPTS[@]}" certbot; then
+        die "installazione di certbot non riuscita: riprova lo script"
+    fi
     ok "certbot"
 fi
 

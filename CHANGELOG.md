@@ -10,6 +10,10 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ### Risolto
 
+- Installazione ferma a "Pacchetti di sistema": `apt-get` ora mostra
+  l'avanzamento (prima l'output era nascosto), aspetta il rilascio del lucchetto
+  di `dpkg` fino a 5 minuti, non pone domande sui file di configurazione e
+  chiude con un messaggio chiaro se la rete o i pacchetti falliscono.
 - Rotta duplicata `GET /patients/{id}/status/history`: era registrata sia nel
   router pazienti sia in quello di stato, con due modelli di risposta diversi;
   la seconda era irraggiungibile e generava un ID di operazione duplicato in

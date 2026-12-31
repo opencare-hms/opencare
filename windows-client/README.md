@@ -21,6 +21,9 @@ Copia `OpenCareClient.exe` dove vuoi (per esempio sul Desktop).
 
 ## Usare il client
 
+Prima di aprire il client attiva il tunnel **WireGuard** (app WireGuard per
+Windows): senza VPN il server non risponde.
+
 1. Doppio clic su `OpenCareClient.exe`.
 2. Al primo avvio chiede l'indirizzo del server, per esempio
    `https://opencare.example.org` (va bene anche `http://192.168.0.109:5173`

@@ -42,16 +42,35 @@ Percorsi fissi usati da unit e script:
 - Fuso orario della VM su `Europe/Rome` (`sudo timedatectl set-timezone Europe/Rome`)
   per allineare i timestamp nei log; il database registra comunque UTC.
 
-### 2.2 Rete (Oracle Cloud)
+### 2.2 Rete (Oracle Cloud) e VPN
 
-1. **Security List** della subnet: ingress TCP 22 (solo dal proprio IP), 80 e 443
-   da `0.0.0.0/0`.
-2. **Firewall della VM**: le immagini Oracle hanno regole `iptables` con `REJECT`
-   finale. Lo script di installazione inserisce 80 e 443 in `INPUT 6` e salva le
+OpenCare risponde **solo dall'interno della VPN WireGuard** (rete
+`10.66.66.0/24`). Da internet nginx serve soltanto il percorso di rinnovo del
+certificato Let's Encrypt.
+
+**Porte da aprire nella Security List (ingress):**
+
+| Protocollo | Porta | Da dove | A cosa serve |
+|---|---|---|---|
+| TCP | 22 | solo il tuo IP | SSH e amministrazione |
+| TCP | 80 | `0.0.0.0/0` | rinnovo del certificato Let's Encrypt |
+| UDP | 51820 | `0.0.0.0/0` | tunnel WireGuard |
+
+La porta 443 TCP **non serve** nella Security List: il traffico HTTPS viaggia
+dentro il tunnel. L'egress resta aperto (serve per DuckDNS, Let's Encrypt,
+pacchetti e aggiornamenti).
+
+1. **Firewall della VM**: le immagini Oracle hanno regole `iptables` con `REJECT`
+   finale. `install.sh` inserisce 80/443 TCP e 51820 UDP in `INPUT 6` e salva le
    regole con `netfilter-persistent` se presente.
+2. **WireGuard**: `install.sh` installa `wireguard`, genera le chiavi, crea
+   `/etc/wireguard/wg0.conf` (server `10.66.66.1`, MASQUERADE verso l'interfaccia
+   della VM) e attiva `wg-quick@wg0`. I dispositivi si aggiungono con
+   `sudo ./deploy/wg-add-client.sh NOME`, che stampa file e QR per l'app
+   WireGuard (Windows, Android, iOS).
 3. **IP pubblico**: è diverso dall'indirizzo dell'interfaccia rete
-   (`hostname -I`). Senza dominio si usa l'IP pubblico nella barra degli
-   indirizzi; con dominio serve un record DNS `A` verso l'IP pubblico.
+   (`hostname -I`). Con un dominio serve un record DNS `A` verso l'IP pubblico
+   (con DuckDNS lo aggiorna `install.sh`).
 
 ### 2.3 HTTPS obbligatorio
 
@@ -69,10 +88,11 @@ cd /opt/opencare
 ./deploy/install.sh
 ```
 
-`install.sh` pone quattro domande e fa il resto: dominio (vuoto = solo HTTP),
-email per Let's Encrypt, utente amministratore (default `admin`) e password
-(vuoto = la genera lui). Chiede `sudo` da solo. È ripetibile: rilanciato,
-aggiorna dipendenze, schema e servizi senza rigenerare chiave e database.
+`install.sh` pone cinque domande e fa il resto: dominio (vuoto = solo HTTP),
+email per Let's Encrypt, utente amministratore (default `admin`), password
+(vuoto = la genera lui) e nome del primo dispositivo VPN (default `admin`).
+Chiede `sudo` da solo. È ripetibile: rilanciato, aggiorna dipendenze, schema e
+servizi senza rigenerare chiave, database e VPN.
 
 Chi preferisce non digitare nulla può anche usare il doppio clic: in Files
 attivare *Preferenze → File di testo eseguibili → Esegui* e fare doppio clic su
@@ -80,8 +100,8 @@ attivare *Preferenze → File di testo eseguibili → Esegui* e fare doppio clic
 
 Lo script esegue, in ordine:
 
-1. installa `python3.12-venv`, `nginx`, `nodejs`, `npm`, `git` (e `certbot` +
-   `python3-certbot-nginx` se è indicato un dominio);
+1. installa `python3.12-venv`, `nginx`, `nodejs`, `npm`, `git`, `sqlite3`,
+   `wireguard`, `qrencode` (e `certbot` se è indicato un dominio);
 2. crea l'utente di servizio `opencare` e prepara `/opt/opencare/data`;
 3. crea il venv e installa il backend (`pip install -e backend`);
 4. genera `/opt/opencare/.env` dal modello `deploy/env.production.example`, con
@@ -91,15 +111,19 @@ Lo script esegue, in ordine:
    struttura `SETUP01` e utente `admin` (`opencare.cli seed`), stampando la
    password temporanea;
 6. compila il frontend (`npm ci && npm run build`);
-7. installa e avvia `opencare-api.service` e il sito nginx, disabilitando il
-   sito `default`;
-8. apre 80/443 nel firewall della VM;
-9. richiede il certificato e configura il redirect HTTPS;
-10. verifica `GET /api/v1/health` sull'API locale.
+7. installa e avvia `opencare-api.service`;
+8. apre 80/443 TCP e 51820 UDP nel firewall della VM, crea la VPN WireGuard
+   (`wg0`, server `10.66.66.1`) e aggiunge il primo dispositivo;
+9. installa il sito nginx con accesso consentito solo da `10.66.66.0/24`
+   (eccezione: il percorso ACME per il rinnovo);
+10. ottiene il certificato con `certbot certonly --webroot` e aggiunge il blocco
+    HTTPS;
+11. verifica `GET /api/v1/health` sull'API locale.
 
-Al termine: aprire `https://<dominio>`, codice struttura `SETUP01`, utente
-`admin`, password temporanea stampata dallo script, e cambiarla subito (il primo
-accesso la impone).
+Al termine: attivare il tunnel WireGuard sul dispositivo, aprire
+`https://<dominio>`, codice struttura `SETUP01`, utente `admin`, password
+temporanea stampata dallo script, e cambiarla subito (il primo accesso la
+impone). Senza tunnel il sito non risponde.
 
 ### 3.0 Let's Encrypt passo passo (se l'installazione è già su HTTP)
 

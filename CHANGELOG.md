@@ -32,6 +32,11 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 - Installazione con DuckDNS: se il dominio è `*.duckdns.org`, `install.sh`
   chiede il token (input nascosto), aggiorna subito l'IP pubblico e installa un
   cron ogni 5 minuti in `/etc/cron.d/opencare-duckdns` (leggibile solo da root).
+- Accesso solo da VPN WireGuard: `install.sh` installa `wireguard` e `qrencode`,
+  crea `/etc/wireguard/wg0.conf`, attiva `wg-quick@wg0`, limita nginx a
+  `10.66.66.0/24` (tranne il rinnovo ACME) e ottiene il certificato con
+  `certbot certonly --webroot`; nuovo `deploy/wg-add-client.sh` per aggiungere
+  dispositivi con QR. Porte Oracle: TCP 22, TCP 80, UDP 51820.
 
 ### Modificato
 

@@ -108,6 +108,10 @@ if [ -n "$ADMIN_PASS" ] && [ "${#ADMIN_PASS}" -lt 12 ]; then
     die "la password deve avere almeno 12 caratteri"
 fi
 
+WG_DEVICE=""
+read -r -p "Nome del primo dispositivo VPN, es. tablet (vuoto = nessuno) [admin]: " WG_DEVICE </dev/tty
+WG_DEVICE="${WG_DEVICE:-admin}"
+
 if [ -z "$DOMAIN" ]; then
     warn "Senza dominio il sito funziona, ma il browser scarta il cookie di sessione"
     warn "perché in produzione è sempre Secure: la sessione non resta tra i ricaricamenti."
@@ -122,11 +126,12 @@ fi
 say "Pacchetti di sistema"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq python3.12-venv nginx curl ca-certificates nodejs npm git sqlite3 >/dev/null
-ok "python3.12, nginx, node, npm, sqlite3"
+apt-get install -y -qq python3.12-venv nginx curl ca-certificates nodejs npm git sqlite3 \
+    wireguard qrencode >/dev/null
+ok "python3.12, nginx, node, npm, sqlite3, wireguard, qrencode"
 
 if [ -n "$DOMAIN" ]; then
-    apt-get install -y -qq certbot python3-certbot-nginx >/dev/null
+    apt-get install -y -qq certbot >/dev/null
     ok "certbot"
 fi
 
@@ -244,17 +249,6 @@ systemctl daemon-reload
 systemctl enable --now opencare-api
 ok "opencare-api attivo"
 
-# --- nginx ----------------------------------------------------------------
-say "Sito nginx"
-sed -e "s|/opt/opencare|$APP_DIR|g" -e "s|server_name _;|server_name ${DOMAIN:-_};|" \
-    "$APP_DIR/deploy/nginx-opencare.conf" > /etc/nginx/sites-available/opencare
-ln -sf /etc/nginx/sites-available/opencare /etc/nginx/sites-enabled/opencare
-rm -f /etc/nginx/sites-enabled/default
-nginx -t
-systemctl enable --now nginx
-systemctl reload nginx
-ok "nginx attivo"
-
 # --- firewall -------------------------------------------------------------
 say "Firewall della macchina"
 for port in 80 443; do
@@ -262,22 +256,85 @@ for port in 80 443; do
         iptables -I INPUT 6 -p tcp --dport "$port" -j ACCEPT
     fi
 done
+if ! iptables -C INPUT -p udp --dport 51820 -j ACCEPT 2>/dev/null; then
+    iptables -I INPUT 6 -p udp --dport 51820 -j ACCEPT
+fi
 if command -v netfilter-persistent >/dev/null 2>&1; then
     netfilter-persistent save >/dev/null 2>&1 || true
 fi
-ok "porte 80 e 443 aperte (ricorda anche la Security List di Oracle Cloud)"
+ok "porte 80/443 TCP e 51820 UDP aperte nel firewall della VM"
+
+# --- VPN WireGuard --------------------------------------------------------
+say "VPN WireGuard (obbligatoria per usare il sito)"
+WG_DIR=/etc/wireguard
+WG_PORT=51820
+WG_SUBNET=10.66.66.0/24
+WG_SERVER=10.66.66.1
+install -d -m 700 "$WG_DIR" "$WG_DIR/clients"
+
+if [ ! -f "$WG_DIR/server.key" ]; then
+    ( umask 077; wg genkey > "$WG_DIR/server.key"; wg pubkey < "$WG_DIR/server.key" > "$WG_DIR/server.pub" )
+    chmod 600 "$WG_DIR/server.key"
+    ok "chiavi del server generate"
+else
+    ok "chiavi del server già presenti"
+fi
+
+if [ ! -f "$WG_DIR/wg0.conf" ]; then
+    WG_DEV="$(ip -o route show default | awk '{print $5; exit}')"
+    [ -n "$WG_DEV" ] || die "interfaccia di rete predefinita non trovata"
+    cat > "$WG_DIR/wg0.conf" <<EOF
+[Interface]
+Address = $WG_SERVER/24
+ListenPort = $WG_PORT
+PrivateKey = $(cat "$WG_DIR/server.key")
+PostUp = sysctl -w net.ipv4.ip_forward=1 >/dev/null; iptables -C FORWARD -i %i -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -i %i -j ACCEPT; iptables -C FORWARD -o %i -j ACCEPT 2>/dev/null || iptables -I FORWARD 1 -o %i -j ACCEPT; iptables -t nat -C POSTROUTING -s $WG_SUBNET -o $WG_DEV -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -s $WG_SUBNET -o $WG_DEV -j MASQUERADE
+PostDown = iptables -D FORWARD -i %i -j ACCEPT 2>/dev/null || true; iptables -D FORWARD -o %i -j ACCEPT 2>/dev/null || true; iptables -t nat -D POSTROUTING -s $WG_SUBNET -o $WG_DEV -j MASQUERADE 2>/dev/null || true
+EOF
+    chmod 600 "$WG_DIR/wg0.conf"
+    printf 'net.ipv4.ip_forward=1\n' > /etc/sysctl.d/99-opencare-wireguard.conf
+    sysctl -q -p /etc/sysctl.d/99-opencare-wireguard.conf
+    ok "wg0.conf creato (UDP $WG_PORT, rete $WG_SUBNET)"
+else
+    ok "wg0.conf esistente: conservo chiavi e dispositivi"
+fi
+
+systemctl enable --now wg-quick@wg0
+systemctl is-active --quiet wg-quick@wg0 || die "WireGuard non parte: journalctl -u wg-quick@wg0"
+
+if [ -n "$WG_DEVICE" ]; then
+    bash "$APP_DIR/deploy/wg-add-client.sh" "$WG_DEVICE" "$DOMAIN" \
+        || warn "dispositivo VPN non creato: esegui deploy/wg-add-client.sh"
+fi
+
+# --- nginx ----------------------------------------------------------------
+say "Sito nginx (risponde solo dalla VPN)"
+ACME_WEBROOT=/var/www/opencare-acme
+install -d -m 755 "$ACME_WEBROOT"
+sed -e "s|/opt/opencare|$APP_DIR|g" -e "s|server_name _;|server_name ${DOMAIN:-_};|" \
+    -e "s|/var/www/opencare-acme|$ACME_WEBROOT|g" \
+    "$APP_DIR/deploy/nginx-opencare.conf" > /etc/nginx/sites-available/opencare
+ln -sf /etc/nginx/sites-available/opencare /etc/nginx/sites-enabled/opencare
+rm -f /etc/nginx/sites-enabled/default
+nginx -t
+systemctl enable --now nginx
+systemctl reload nginx
 
 # --- certificato ----------------------------------------------------------
 if [ -n "$DOMAIN" ]; then
     say "Certificato HTTPS (Let's Encrypt)"
-    if certbot certificates 2>/dev/null | grep -q "Domains: $DOMAIN"; then
-        ok "certificato già presente per $DOMAIN"
-    else
-        certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$EMAIL" --redirect \
-            || die "certificato non ottenuto: controlla DNS e Security List, poi rilancia lo script"
-        ok "certificato ottenuto e HTTPS attivo"
-    fi
+    certbot certonly --webroot -w "$ACME_WEBROOT" -d "$DOMAIN" \
+        --non-interactive --agree-tos -m "$EMAIL" --keep-until-expiring \
+        --deploy-hook "systemctl reload nginx" \
+        || die "certificato non ottenuto: controlla DNS e porta 80 nella Security List, poi rilancia"
+    [ -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ] \
+        || die "certificato assente in /etc/letsencrypt/live/$DOMAIN"
+    sed -e "s|__DOMAIN__|$DOMAIN|g" -e "s|/opt/opencare|$APP_DIR|g" \
+        "$APP_DIR/deploy/nginx-opencare-tls.conf" >> /etc/nginx/sites-available/opencare
+    nginx -t && systemctl reload nginx
+    ok "HTTPS attivo sulla VPN"
 fi
+ok "sito attivo: solo dalla VPN"
 
 # --- verifica -------------------------------------------------------------
 say "Verifica finale"
@@ -295,5 +352,8 @@ if [ -n "$GENERATED_PASSWORD" ]; then
 else
     printf '   Password:   quella che hai scelto\n'
 fi
+printf '   VPN:        WireGuard UDP 51820, dispositivo "%s"\n' "$WG_DEVICE"
+printf '               file: /etc/wireguard/clients/%s.conf (QR mostrato sopra)\n' "$WG_DEVICE"
+printf '               senza VPN il sito non risponde\n'
 printf '\n   Per avviare o fermare il servizio usa ./deploy/run.sh\n'
 printf '   Documentazione di esercizio: %s/production.md\n\n' "$APP_DIR"

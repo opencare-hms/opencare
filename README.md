@@ -144,7 +144,9 @@ statica di Vite e inoltra `/api/` all'API, e SQLite in `/opt/opencare/data`.
 
 - Ubuntu 24.04 LTS (Python 3.12 nei repository), 1 vCPU, 1 GB di RAM, 20 GB di
   disco; utente `ubuntu` con accesso SSH.
-- Nella **Security List** della VCN consentire in ingresso TCP 22, 80 e 443.
+- Nella **Security List** della VCN consentire in ingresso TCP 22 (solo il tuo
+  IP), TCP 80 e UDP 51820 (WireGuard). La porta 443 non serve: il sito risponde
+  solo dall'interno della VPN.
 - Per HTTPS: record DNS `A` del dominio verso l'IP pubblico della VM.
 
 ### Installazione

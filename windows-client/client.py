@@ -114,7 +114,7 @@ def normalize_url(value: str) -> str | None:
         return None
     if "://" not in cleaned:
         cleaned = "https://" + cleaned
-    if not (cleaned.startswith("http://") or cleaned.startswith("https://")):
+    if not cleaned.startswith(("http://", "https://")):
         return None
     host = cleaned.split("://", 1)[1]
     if not host or " " in host:

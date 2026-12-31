@@ -32,5 +32,6 @@ node_modules/
 dist/
 
 # Client Windows (PyInstaller)
+.venv-build/
 build/
 *.spec

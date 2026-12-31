@@ -61,8 +61,9 @@ dentro il tunnel. L'egress resta aperto (serve per DuckDNS, Let's Encrypt,
 pacchetti e aggiornamenti).
 
 1. **Firewall della VM**: le immagini Oracle hanno regole `iptables` con `REJECT`
-   finale. `install.sh` inserisce 80/443 TCP e 51820 UDP in `INPUT 6` e salva le
-   regole con `netfilter-persistent` se presente.
+   finale. `install.sh` inserisce 80/443 TCP e 51820 UDP in cima alla catena
+   `INPUT` (prima del `REJECT`) e salva le regole con `netfilter-persistent` se
+   presente.
 2. **WireGuard**: `install.sh` installa `wireguard`, genera le chiavi, crea
    `/etc/wireguard/wg0.conf` (server `10.66.66.1`, MASQUERADE verso l'interfaccia
    della VM) e attiva `wg-quick@wg0`. I dispositivi si aggiungono con
@@ -137,9 +138,12 @@ un indirizzo IP nudo.
    (o `@` per il dominio nudo), valore **l'IP pubblico** della VM. Attendi da
    pochi minuti a qualche ora. Verifica da un altro computer:
    `ping opencare.example.org` deve mostrare quell'IP.
-2. **Porte** — nella Security List della VCN le porte 80 e 443 devono essere
-   aperte; sulla VM `sudo iptables -S INPUT | grep -E '80|443'` deve mostrare
-   le regole `ACCEPT`.
+2. **Porte** — nella Security List della VCN la porta 80 TCP da `0.0.0.0/0`
+   deve essere aperta (la 443 non serve: il traffico passa dal tunnel). Sulla VM
+   `sudo iptables -S INPUT | head` deve mostrare le regole `ACCEPT` per la 80
+   **prima** della regola `REJECT`; da un altro computer
+   `curl -I http://opencare.example.org/.well-known/acme-challenge/x` deve
+   rispondere `404` (non un timeout).
 3. **Certificato** — dalla radice del progetto:
    ```bash
    ./deploy/install.sh      # rispondi con dominio ed email
@@ -158,8 +162,10 @@ un indirizzo IP nudo.
    errori (il rinnovo automatico è gestito dal timer systemd di certbot).
 
 Errori tipici: `DNS problem: NXDOMAIN` = record non ancora propagato o nome
-sbagliato; `Timeout during connect` = porta 80 chiusa (Security List o iptables);
-`too many failed authorizations` = limite di Let's Encrypt, attendere un'ora.
+sbagliato; `Timeout during connect` o `Error getting validation data` = porta 80
+chiusa da Security List o da iptables (controlla che l'`ACCEPT` sia **prima**
+del `REJECT`); `too many failed authorizations` = limite di Let's Encrypt,
+attendere un'ora.
 
 ### 3.1 Installazione senza dominio (solo prova)
 
@@ -295,11 +301,12 @@ curl -fsS http://127.0.0.1:8000/api/v1/health
 | `500` su una scrittura | vincolo del database | controllare i log: l'API registra stack e `request_id`; riportare nel ticket con l'ora |
 | `Permission denied` su `data/` | proprietario errato dopo un ripristino | `sudo chown -R opencare:opencare /opt/opencare/data` |
 | Certificato non rinnovato | `certbot` timer disabilitato | `sudo systemctl status certbot.timer`, `sudo certbot renew --dry-run` |
+| Certbot: `Timeout` / `Error getting validation data` sulla 80 | Security List o iptables | aprire TCP 80 in Oracle; `sudo iptables -S INPUT \| head` deve mostrare `ACCEPT ... dpt:80` prima del `REJECT` |
 
 ## 11. Checklist di go-live
 
 - [ ] VM Ubuntu 24.04 aggiornata (`apt upgrade`), timezone `Europe/Rome`
-- [ ] Security List: 22 dal proprio IP, 80 e 443 aperti
+- [ ] Security List: 22 dal proprio IP, 80 TCP da `0.0.0.0/0`, 51820 UDP da `0.0.0.0/0`
 - [ ] DNS `A` punta all'IP pubblico; certificato Let's Encrypt attivo e redirect HTTPS
 - [ ] `.env` con `ENVIRONMENT=production`, origine corretta, permessi `600`
 - [ ] Chiave maestra copiata in luogo sicuro

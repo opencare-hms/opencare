@@ -272,14 +272,16 @@ ok "opencare-api attivo"
 
 # --- firewall -------------------------------------------------------------
 say "Firewall della macchina"
-for port in 80 443; do
-    if ! iptables -C INPUT -p tcp --dport "$port" -j ACCEPT 2>/dev/null; then
-        iptables -I INPUT 6 -p tcp --dport "$port" -j ACCEPT
-    fi
+# Le regole vanno in cima alla catena INPUT: le immagini Oracle hanno un
+# REJECT finale e un ACCEPT messo dopo non verrebbe mai raggiunto.
+for rule in "tcp 80" "tcp 443" "udp 51820"; do
+    proto="${rule% *}"
+    port="${rule#* }"
+    while iptables -C INPUT -p "$proto" --dport "$port" -j ACCEPT 2>/dev/null; do
+        iptables -D INPUT -p "$proto" --dport "$port" -j ACCEPT
+    done
+    iptables -I INPUT 1 -p "$proto" --dport "$port" -j ACCEPT
 done
-if ! iptables -C INPUT -p udp --dport 51820 -j ACCEPT 2>/dev/null; then
-    iptables -I INPUT 6 -p udp --dport 51820 -j ACCEPT
-fi
 if command -v netfilter-persistent >/dev/null 2>&1; then
     netfilter-persistent save >/dev/null 2>&1 || true
 fi

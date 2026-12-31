@@ -10,6 +10,9 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ### Risolto
 
+- Firewall della VM: le regole `ACCEPT` per 80/443 TCP e 51820 UDP vengono
+  inserite in cima a `INPUT`, prima del `REJECT` finale delle immagini Oracle;
+  prima andavano a `INPUT 6` e con meno di sei regole finivano dopo il `REJECT`.
 - Avvisi di `setuptools` durante `pip install -e backend` ("`project.license` as a
   TOML table is deprecated"): `backend/pyproject.toml` usa ora la stringa SPDX
   `license = "AGPL-3.0-or-later"` e richiede `setuptools>=77`.

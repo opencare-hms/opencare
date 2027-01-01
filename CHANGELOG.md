@@ -8,8 +8,17 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ## [Non rilasciato]
 
+Nessuna modifica.
+
+## [0.2.0] - 2027-01-01
+
+Seconda versione pubblica: integrazione Orthanc, referti speculari, controllo
+slot con username, correzioni a installazione, VPN e firewall.
+
 ### Aggiunto
 
+- Referti speculari: i referti di Radiologia e Pronto Soccorso compaiono anche nel registro Referti (`reports`) con `source_type`/`source_id`; sezioni "Prossimi appuntamenti" (slot dell'ambulatorio) e "Farmaci" (catalogo farmacia) nei referti, in HTML e PDF; lettera di dimissione in Documenti; migrazione `0015`.
+- Interfaccia rinnovata (React + Tailwind).
 - Integrazione con Orthanc (server DICOM): scheda **Orthanc** in Radiologia con elenco studi, anteprima e import nel flusso di refertazione; migrazione `0016`, variabili `OPENCARE_ORTHANC_*` nel `.env`, script `deploy/setup-orthanc.sh`.
 - Script di seed in `deploy/seed/`: `seed_catalogo.py` (183 esami di laboratorio, 293 farmaci) e `seed_radiologia.py` (119 esami di radiologia), idempotenti; uso: `sudo python3 deploy/seed/seed_catalogo.py`.
 - Guida all'accesso tramite VPN e alla pagina "serve la VPN": `docs/06-accesso-vpn.md`.
@@ -18,6 +27,7 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ### Risolto
 
+- Generazione slot dell'ambulatorio: il campo Medico accetta lo username oltre all'ID utente, come già accadeva per il chirurgo in Admissions.
 - Accesso via VPN su Oracle: regole `DNAT` in `PREROUTING` per 80 e 443 da
   `wg0` verso l'IP pubblico, così il traffico VPN resta sulla VM e nginx vede
   `10.66.66.x` (prima usciva dal gateway e rientrava con l'IP privato → 403).
@@ -45,7 +55,7 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
   inesistente risponde `422 adt.surgeon_not_found` invece di un errore interno
   500 per violazione della chiave esterna.
 
-### Aggiunto
+### Aggiunto (installazione)
 
 - Installazione di produzione su Ubuntu (`deploy/`): unit systemd per l'API,
   sito nginx con proxy `/api`, script di installazione per Oracle Cloud con
@@ -134,5 +144,6 @@ con interfaccia React, fasi 0–14 completate.
 - I dati clinici non sono ancora partizionati per struttura: la separazione
   attuale riguarda utenti, ruoli e accessi.
 
-[Non rilasciato]: https://gitlab.com/opencare-group/opencare/-/compare?from=main&to=main
+[Non rilasciato]: https://gitlab.com/opencare-group/opencare/-/compare?from=v0.2.0&to=main
+[0.2.0]: https://gitlab.com/opencare-group/opencare/-/compare/v0.1.0...v0.2.0
 [0.1.0]: https://gitlab.com/opencare-group/opencare/-/tags

@@ -10,31 +10,31 @@ export default function PageHeader({
   backLabel = "Indietro",
 }) {
   return (
-    <div className="mb-2 border-b border-[#a0a0a0] pb-1.5 shadow-[0_1px_0_#fff]">
+    <div className="mb-5">
       {backTo ? (
         <Link
           to={backTo}
-          className="mb-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#0000cc] hover:underline"
+          className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline"
         >
-          <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.4">
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2">
             <path d="M15 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           {backLabel}
         </Link>
       ) : null}
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           {eyebrow ? (
-            <p className="text-[10px] font-bold uppercase tracking-wide text-[#1c4d96]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-700">
               {eyebrow}
             </p>
           ) : null}
-          <h1 className="text-[17px] font-bold leading-tight text-black">{title}</h1>
+          <h1 className="text-xl font-semibold leading-tight text-slate-900">{title}</h1>
           {description ? (
-            <p className="mt-0.5 max-w-3xl text-[11px] text-[#3b3a35]">{description}</p>
+            <p className="mt-1 max-w-3xl text-[13px] text-slate-500">{description}</p>
           ) : null}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-1.5">{actions}</div> : null}
+        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
     </div>
   );
@@ -42,27 +42,25 @@ export default function PageHeader({
 
 export function StatCard({ label, value, hint, tone = "default", icon }) {
   const tones = {
-    default: "bg-[#fbfaf7] border-[#8c8c8c]",
-    alert: "bg-[#fdeeee] border-[#a01414]",
-    warning: "bg-[#fff8e1] border-[#a86f00]",
-    success: "bg-[#eef6ee] border-[#1f6b1f]",
+    default: "bg-white border-slate-200",
+    alert: "bg-rose-50 border-rose-200",
+    warning: "bg-amber-50 border-amber-200",
+    success: "bg-emerald-50 border-emerald-200",
   };
   return (
     <div
-      className={`border p-2 shadow-[inset_0_0_0_1px_#fff] ${
+      className={`rounded-xl border p-4 shadow-sm ${
         tones[tone] ?? tones.default
       }`}
     >
-      <div className="flex items-start justify-between gap-1">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-[#3b3a35]">
-          {label}
-        </p>
-        {icon ? <span className="text-[#55534c] [&>svg]:h-4 [&>svg]:w-4">{icon}</span> : null}
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs font-medium text-slate-500">{label}</p>
+        {icon ? <span className="text-slate-400 [&>svg]:h-4 [&>svg]:w-4">{icon}</span> : null}
       </div>
-      <p className="mt-1 text-[19px] font-bold leading-none tabular-nums text-black">
+      <p className="mt-2 text-2xl font-semibold leading-none tabular-nums text-slate-900">
         {value}
       </p>
-      {hint ? <p className="mt-1 text-[10px] leading-snug text-[#3b3a35]">{hint}</p> : null}
+      {hint ? <p className="mt-1.5 text-[11px] leading-snug text-slate-500">{hint}</p> : null}
     </div>
   );
 }

@@ -4,11 +4,13 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import ActionDialog from "../components/ActionDialog.jsx";
 import DataTable from "../components/DataTable.jsx";
+import Modal from "../components/Modal.jsx";
 import PageHeader, { StatCard } from "../components/PageHeader.jsx";
 import RadiologyRequestsPanel from "../components/RadiologyRequestsPanel.jsx";
+import ReportExtras from "../components/ReportExtras.jsx";
 import Tabs from "../components/Tabs.jsx";
-import { Badge, Button, Card, ErrorAlert, LoadingBlock } from "../components/ui.jsx";
-import { api, request } from "../lib/api.js";
+import { Alert, Badge, Button, Card, ErrorAlert, LoadingBlock } from "../components/ui.jsx";
+import { api, describeError, request } from "../lib/api.js";
 import { formatDateTime, humanize } from "../lib/format.js";
 import {
   ADMISSION_STATE,
@@ -34,6 +36,13 @@ export default function AdmissionPage() {
   const [tab, setTab] = useState("clinica");
   const [transferOpen, setTransferOpen] = useState(false);
   const [dischargeOpen, setDischargeOpen] = useState(false);
+  const [letterOpen, setLetterOpen] = useState(false);
+  const [letterCourse, setLetterCourse] = useState("");
+  const [letterTherapy, setLetterTherapy] = useState("");
+  const [letterExtras, setLetterExtras] = useState({ appointments: [], drugs: [] });
+  const [letterBusy, setLetterBusy] = useState(false);
+  const [letterError, setLetterError] = useState(null);
+  const [letterSaved, setLetterSaved] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [diagnosisOpen, setDiagnosisOpen] = useState(false);
   const [interventionOpen, setInterventionOpen] = useState(false);
@@ -47,6 +56,10 @@ export default function AdmissionPage() {
   );
   const departments = useAsync(() => request("/admin/departments"), []);
   const dischargeTypes = useAsync(() => request("/adt/discharge-types"), []);
+  const documentTemplates = useList("/document-templates", {
+    limit: 100,
+    enabled: letterOpen,
+  });
 
   const notes = useList(`/adt/admissions/${admissionId}/notes`, {
     limit: 50,
@@ -103,6 +116,16 @@ export default function AdmissionPage() {
             <Link to={`/pazienti/${admission.patient_id}`} className="btn btn-secondary">
               Cartella paziente
             </Link>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setLetterSaved(false);
+                setLetterError(null);
+                setLetterOpen(true);
+              }}
+            >
+              Lettera di dimissione
+            </Button>
             {active ? (
               <>
                 <Button variant="secondary" onClick={() => setTransferOpen(true)}>
@@ -433,6 +456,122 @@ export default function AdmissionPage() {
           reload();
         }}
       />
+
+      <Modal
+        open={letterOpen}
+        title="Lettera di dimissione"
+        description={`${admission.patient_name} · cartella ${admission.chart_number}`}
+        onClose={() => setLetterOpen(false)}
+        size="xl"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setLetterOpen(false)}
+              disabled={letterBusy}
+            >
+              Chiudi
+            </Button>
+            <Button
+              disabled={
+                letterBusy ||
+                !letterCourse.trim() ||
+                !letterTherapy.trim() ||
+                !documentTemplates.items?.length
+              }
+              onClick={async () => {
+                setLetterError(null);
+                setLetterBusy(true);
+                try {
+                  const template = (documentTemplates.items ?? []).find(
+                    (item) => item.code === "LETTERA_DIMISSIONE",
+                  );
+                  const version =
+                    (template?.versions ?? []).find((item) => item.published) ??
+                    (template?.versions ?? [])[0];
+                  if (!template || !version) {
+                    throw new Error(
+                      "Modello LETTERA_DIMISSIONE non trovato. Eseguire il seed dei modelli.",
+                    );
+                  }
+                  await api.post("/documents", {
+                    patient_id: admission.patient_id,
+                    ...(admission.encounter_id
+                      ? { encounter_id: admission.encounter_id }
+                      : {}),
+                    kind: "DISCHARGE_LETTER",
+                    template_id: template.id,
+                    template_version_id: version.id,
+                    data: {
+                      course: letterCourse.trim(),
+                      therapy: letterTherapy.trim(),
+                      appointments: (letterExtras.appointments ?? []).filter((item) =>
+                        String(item.description ?? "").trim(),
+                      ),
+                      drugs: letterExtras.drugs ?? [],
+                    },
+                  });
+                  setLetterSaved(true);
+                  setLetterOpen(false);
+                } catch (caught) {
+                  setLetterError(caught);
+                } finally {
+                  setLetterBusy(false);
+                }
+              }}
+            >
+              {letterBusy ? "Creazione…" : "Crea lettera"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {letterError ? (
+            <Alert tone="error">{describeError(letterError)}</Alert>
+          ) : null}
+          <div>
+            <label className="field-label" htmlFor="letter-course">
+              Decorso clinico
+            </label>
+            <textarea
+              id="letter-course"
+              rows={4}
+              className="field-input"
+              placeholder="Motivo del ricovero, esami principali, decorso e trattamento."
+              value={letterCourse}
+              onChange={(event) => setLetterCourse(event.target.value)}
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="letter-therapy">
+              Terapia e indicazioni
+            </label>
+            <textarea
+              id="letter-therapy"
+              rows={3}
+              className="field-input"
+              placeholder="Terapia consigliata alla dimissione e consigli generali."
+              value={letterTherapy}
+              onChange={(event) => setLetterTherapy(event.target.value)}
+            />
+          </div>
+          <ReportExtras value={letterExtras} onChange={setLetterExtras} />
+          <p className="text-xs text-slate-500">
+            La lettera viene creata come bozza nel menu Documenti, dove può essere
+            emessa, firmata e scaricata in PDF.
+          </p>
+        </div>
+      </Modal>
+
+      {letterSaved ? (
+        <Alert tone="success" className="mb-4">
+          Lettera di dimissione creata come bozza.{" "}
+          <Link to="/documenti" className="font-semibold underline">
+            Vai a Documenti
+          </Link>
+          .
+        </Alert>
+      ) : null}
 
       <ActionDialog
         open={diagnosisOpen}

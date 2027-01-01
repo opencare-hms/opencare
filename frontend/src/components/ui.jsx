@@ -2,18 +2,18 @@
 import { describeError } from "../lib/api.js";
 
 const TONES = {
-  error: "border-[#a01414] bg-[#fdeeee] text-[#6e0c0c]",
-  warning: "border-[#a86f00] bg-[#fff8e1] text-[#4a2f00]",
-  info: "border-[#0f4b8c] bg-[#eef4fb] text-[#082d57]",
-  success: "border-[#1f6b1f] bg-[#eef6ee] text-[#104310]",
+  error: "border-rose-200 bg-rose-50 text-rose-800",
+  warning: "border-amber-200 bg-amber-50 text-amber-800",
+  info: "border-sky-200 bg-sky-50 text-sky-800",
+  success: "border-emerald-200 bg-emerald-50 text-emerald-800",
 };
 
 const BADGES = {
-  neutral: "border-[#a0a0a0] bg-[#e4e1d7] text-black",
-  teal: "border-[#1c4d96] bg-[#dbe4f1] text-[#0a246a]",
-  success: "border-[#1f6b1f] bg-[#d7ebd7] text-[#155415]",
-  warning: "border-[#a86f00] bg-[#ffefb8] text-[#664100]",
-  danger: "border-[#a01414] bg-[#f9d6d6] text-[#6e0c0c]",
+  neutral: "bg-slate-100 text-slate-700 ring-slate-200",
+  teal: "bg-teal-50 text-teal-700 ring-teal-200",
+  success: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  warning: "bg-amber-50 text-amber-800 ring-amber-200",
+  danger: "bg-rose-50 text-rose-700 ring-rose-200",
 };
 
 export function Card({ className = "", children }) {
@@ -22,13 +22,11 @@ export function Card({ className = "", children }) {
 
 export function CardHeader({ title, description, action }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[#a0a0a0] bg-[#e4e1d7] px-2.5 py-1.5">
+    <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200 px-5 py-3.5">
       <div>
-        <h2 className="text-[11px] font-bold uppercase tracking-wide text-black">
-          {title}
-        </h2>
+        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
         {description ? (
-          <p className="mt-0.5 text-[11px] text-[#3b3a35]">{description}</p>
+          <p className="mt-0.5 text-xs text-slate-500">{description}</p>
         ) : null}
       </div>
       {action}
@@ -44,9 +42,11 @@ export function Button({
   ...props
 }) {
   const variantClass =
-    variant === "secondary" ? "btn-secondary" : variant === "ghost"
-      ? "border-transparent bg-transparent hover:bg-[#dbe4f1]"
-      : "btn-primary";
+    variant === "secondary"
+      ? "btn-secondary"
+      : variant === "ghost"
+        ? "border-transparent bg-transparent shadow-none hover:bg-slate-100"
+        : "btn-primary";
   return (
     <button type={type} className={`btn ${variantClass} ${className}`} {...props}>
       {children}
@@ -58,11 +58,11 @@ export function Alert({ tone = "error", title, children, className = "" }) {
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`border px-2.5 py-2 text-[11px] ${
+      className={`rounded-lg border px-3 py-2.5 text-[13px] ${
         TONES[tone] ?? TONES.info
       } ${className}`}
     >
-      {title ? <p className="font-bold">{title}</p> : null}
+      {title ? <p className="font-semibold">{title}</p> : null}
       {children ? <div className={title ? "mt-1" : ""}>{children}</div> : null}
     </div>
   );
@@ -74,7 +74,7 @@ export function ErrorAlert({ error, className = "" }) {
     <Alert tone="error" className={className}>
       <span>{describeError(error)}</span>
       {error.requestId ? (
-        <span className="mt-1 block text-[10px] opacity-70">
+        <span className="mt-1 block text-[11px] opacity-70">
           Richiesta {error.requestId}
         </span>
       ) : null}
@@ -85,7 +85,7 @@ export function ErrorAlert({ error, className = "" }) {
 export function Badge({ tone = "neutral", children }) {
   return (
     <span
-      className={`inline-flex items-center border px-1 py-[1px] text-[10px] font-bold uppercase tracking-wide ${
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${
         BADGES[tone] ?? BADGES.neutral
       }`}
     >
@@ -97,7 +97,7 @@ export function Badge({ tone = "neutral", children }) {
 export function Spinner({ className = "h-5 w-5" }) {
   return (
     <svg
-      className={`animate-spin text-[#0a246a] ${className}`}
+      className={`animate-spin text-teal-600 ${className}`}
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"
@@ -107,7 +107,7 @@ export function Spinner({ className = "h-5 w-5" }) {
         d="M21 12a9 9 0 0 0-9-9"
         stroke="currentColor"
         strokeWidth="4"
-        strokeLinecap="butt"
+        strokeLinecap="round"
       />
     </svg>
   );
@@ -115,7 +115,7 @@ export function Spinner({ className = "h-5 w-5" }) {
 
 export function LoadingBlock({ label = "Caricamento in corso…" }) {
   return (
-    <div className="flex items-center gap-2 px-2.5 py-6 text-[11px] text-[#2a2926]">
+    <div className="flex items-center gap-2.5 px-5 py-8 text-[13px] text-slate-500">
       <Spinner className="h-4 w-4" />
       <span>{label}</span>
     </div>
@@ -124,10 +124,10 @@ export function LoadingBlock({ label = "Caricamento in corso…" }) {
 
 export function EmptyState({ title, description }) {
   return (
-    <div className="px-2.5 py-6 text-center">
-      <p className="text-[12px] font-bold text-[#2a2926]">{title}</p>
+    <div className="px-5 py-8 text-center">
+      <p className="text-sm font-medium text-slate-700">{title}</p>
       {description ? (
-        <p className="mt-1 text-[11px] text-[#55534c]">{description}</p>
+        <p className="mt-1 text-xs text-slate-500">{description}</p>
       ) : null}
     </div>
   );
@@ -140,7 +140,7 @@ export function Field({ label, htmlFor, hint, children }) {
         {label}
       </label>
       {children}
-      {hint ? <p className="mt-0.5 text-[10px] text-[#55534c]">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-[11px] text-slate-500">{hint}</p> : null}
     </div>
   );
 }

@@ -53,6 +53,7 @@ from opencare.db.models import (
 from opencare.domain import enums
 from opencare.domain.actor import Actor
 from opencare.domain.adt import parse_datetime, validate_vitals
+from opencare.domain.clinical_extras import normalize_appointments, normalize_drugs
 from opencare.domain.er import (
     TriageRuleSpec,
     TriageSuggestion,
@@ -71,6 +72,7 @@ from opencare.repositories.er import ErRepository
 from opencare.repositories.patients import PatientRepository
 from opencare.services.audit import AuditService
 from opencare.services.patients import PatientService
+from opencare.services.report_mirror import ReportMirror
 
 TRIAGE_VITALS = {
     "systolic_bp",
@@ -773,6 +775,26 @@ class ErService:
         closure.follow_up_enc = _text(data.get("follow_up"))
         closure.notes_enc = _text(data.get("notes"))
         await self.repo.add_closure(closure)
+        await self.session.flush()
+
+        await ReportMirror(self.session, self.settings).upsert(
+            actor=actor,
+            patient_id=access.patient_id,
+            encounter_id=access.encounter_id,
+            kind="ER",
+            source_type="er_closure",
+            source_id=closure.id,
+            plain_text=_closure_plain_text(closure),
+            diagnosis=diagnosis,
+            icd10_code=closure.icd10_code,
+            content={
+                "appointments": normalize_appointments(data.get("appointments")),
+                "drugs": normalize_drugs(data.get("drugs")),
+            },
+            signed=True,
+            signer_id=closure.doctor_id,
+            signer_role=actor.role,
+        )
 
         await self._record_transition(
             access,
@@ -1393,6 +1415,24 @@ class ErService:
 def _text(value: Any) -> str | None:
     text = str(value).strip() if value not in (None, "") else ""
     return text or None
+
+
+def _closure_plain_text(closure: ErClosure) -> str:
+    parts: list[str] = []
+    for title, value in (
+        ("Anamnesi", closure.anamnesis_enc),
+        ("Esame obiettivo", closure.objective_exam_enc),
+        ("Diagnosi", closure.diagnosis_enc),
+        ("Terapia", closure.therapy_enc),
+        ("Prognosi", closure.prognosis_enc),
+        ("Istruzioni alla dimissione", closure.discharge_instructions_enc),
+        ("Follow-up", closure.follow_up_enc),
+    ):
+        if value:
+            parts.append(f"{title}: {value}")
+    if closure.destination:
+        parts.append(f"Destinazione: {closure.destination}")
+    return "\n\n".join(parts)
 
 
 def _int(value: Any) -> int | None:

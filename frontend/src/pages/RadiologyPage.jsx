@@ -13,6 +13,7 @@ import {
   RadiologyPriorityBadge,
   RadiologyStatusBadge,
 } from "../components/RadiologyRequestsPanel.jsx";
+import ReportExtras from "../components/ReportExtras.jsx";
 import Tabs from "../components/Tabs.jsx";
 import {
   Alert,
@@ -294,6 +295,7 @@ function ReportDialog({ row, onClose, onSaved }) {
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [extras, setExtras] = useState({ appointments: [], drugs: [] });
   const detail = useAsync(
     () => (row ? request(`/radiology/requests/${row.id}`) : Promise.resolve(null)),
     [row?.id],
@@ -309,6 +311,10 @@ function ReportDialog({ row, onClose, onSaved }) {
       recommendation: existing.recommendation ?? "",
       comparison: existing.comparison ?? "",
       critical_finding: Boolean(existing.critical_finding),
+    });
+    setExtras({
+      appointments: Array.isArray(existing.appointments) ? existing.appointments : [],
+      drugs: Array.isArray(existing.drugs) ? existing.drugs : [],
     });
   }, [existing?.id]);
 
@@ -329,6 +335,10 @@ function ReportDialog({ row, onClose, onSaved }) {
         recommendation: form.recommendation || undefined,
         comparison: form.comparison || undefined,
         critical_finding: form.critical_finding,
+        appointments: (extras.appointments ?? []).filter((item) =>
+          String(item.description ?? "").trim(),
+        ),
+        drugs: extras.drugs ?? [],
       });
       if (sign) await api.post(`/radiology/studies/${studyId}/sign`);
       onSaved();
@@ -440,6 +450,7 @@ function ReportDialog({ row, onClose, onSaved }) {
           La bozza è modificabile. Dopo la firma il referto è definitivo: si integra solo
           con un addendum.
         </p>
+        <ReportExtras value={extras} onChange={setExtras} />
         {error ? <Alert tone="error">{describeError(error)}</Alert> : null}
       </div>
     </Modal>

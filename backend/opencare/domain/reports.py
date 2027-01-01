@@ -102,6 +102,8 @@ def validate_for_signature(
 
 
 def sections_from_content(content: Mapping[str, Any] | None) -> list[tuple[str, str]]:
+    from opencare.domain.clinical_extras import extras_sections
+
     sections: list[tuple[str, str]] = []
     raw = (content or {}).get("sections")
     if isinstance(raw, list):
@@ -112,6 +114,7 @@ def sections_from_content(content: Mapping[str, Any] | None) -> list[tuple[str, 
             text = str(item.get("text") or "").strip()
             if title or text:
                 sections.append((title, text))
+    sections.extend(extras_sections(content))
     return sections
 
 

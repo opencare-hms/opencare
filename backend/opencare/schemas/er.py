@@ -191,6 +191,8 @@ class ClosureRequest(_Strict):
     ticket_exempt: bool = False
     doctor_id: str | None = Field(default=None, max_length=26)
     notes: str | None = Field(default=None, max_length=4000)
+    appointments: list[dict[str, Any]] | None = None
+    drugs: list[dict[str, Any]] | None = None
 
 
 # -- output ---------------------------------------------------------------

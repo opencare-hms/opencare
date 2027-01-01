@@ -58,6 +58,14 @@ class ReportRepository:
     async def get(self, report_id: str) -> Report | None:
         return await self.session.get(Report, report_id)
 
+    async def by_source(self, source_type: str, source_id: str) -> Report | None:
+        return await self.session.scalar(
+            select(Report).where(
+                Report.source_type == source_type,
+                Report.source_id == source_id,
+            )
+        )
+
     async def add_report(self, report: Report) -> Report:
         self.session.add(report)
         await self.session.flush()

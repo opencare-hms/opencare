@@ -142,6 +142,8 @@ class ReportDraftRequest(BaseModel):
     recommendation: str | None = Field(default=None, max_length=5000)
     comparison: str | None = Field(default=None, max_length=2000)
     critical_finding: bool = False
+    appointments: list[dict[str, Any]] | None = None
+    drugs: list[dict[str, Any]] | None = None
 
 
 class AddendumRequest(BaseModel):
@@ -193,6 +195,8 @@ class ReportOut(BaseModel):
     addendum: str | None
     status: str
     signed_at: UtcDatetime | None
+    appointments: list[dict[str, Any]] = Field(default_factory=list)
+    drugs: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class RequestDetailOut(BaseModel):

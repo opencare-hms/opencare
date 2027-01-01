@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import ActionDialog from "../components/ActionDialog.jsx";
@@ -7,6 +7,7 @@ import DataTable from "../components/DataTable.jsx";
 import Modal from "../components/Modal.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import PatientSearchInput from "../components/PatientSearchInput.jsx";
+import ReportExtras from "../components/ReportExtras.jsx";
 import { Alert, Badge, Button, Card, ErrorAlert, LoadingBlock } from "../components/ui.jsx";
 import { api, describeError, request } from "../lib/api.js";
 import { downloadFile } from "../lib/download.js";
@@ -21,6 +22,8 @@ function ReportDetail({ reportId, onClose, onChanged }) {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [addendumOpen, setAddendumOpen] = useState(false);
   const [actionError, setActionError] = useState(null);
+  const [extras, setExtras] = useState({ appointments: [], drugs: [] });
+  const [savingExtras, setSavingExtras] = useState(false);
 
   const { data, loading, error, reload } = useAsync(
     () => request(`/reports/${reportId}`),
@@ -30,6 +33,37 @@ function ReportDetail({ reportId, onClose, onChanged }) {
   const report = data?.report;
   const version = data?.current_version;
   const status = version?.status ?? report?.status;
+
+  useEffect(() => {
+    setExtras({
+      appointments: Array.isArray(version?.content?.appointments)
+        ? version.content.appointments
+        : [],
+      drugs: Array.isArray(version?.content?.drugs) ? version.content.drugs : [],
+    });
+  }, [version?.id]);
+
+  async function saveExtras() {
+    setActionError(null);
+    setSavingExtras(true);
+    try {
+      await api.patch(`/reports/${reportId}/versions/${version.version_no}`, {
+        content: {
+          ...(version.content ?? {}),
+          appointments: (extras.appointments ?? []).filter((item) =>
+            String(item.description ?? "").trim(),
+          ),
+          drugs: extras.drugs ?? [],
+        },
+      });
+      reload();
+      onChanged?.();
+    } catch (caught) {
+      setActionError(caught);
+    } finally {
+      setSavingExtras(false);
+    }
+  }
 
   async function run(path, body) {
     setActionError(null);
@@ -99,6 +133,18 @@ function ReportDetail({ reportId, onClose, onChanged }) {
           </div>
           {actionError ? (
             <Alert tone="error">{describeError(actionError)}</Alert>
+          ) : null}
+          <ReportExtras
+            value={extras}
+            onChange={setExtras}
+            disabled={status !== "DRAFT"}
+          />
+          {status === "DRAFT" ? (
+            <div className="flex justify-end">
+              <Button onClick={saveExtras} disabled={savingExtras}>
+                {savingExtras ? "Salvataggio…" : "Salva appuntamenti e farmaci"}
+              </Button>
+            </div>
           ) : null}
           {data?.signature ? (
             <p className="text-xs text-slate-500">
@@ -197,6 +243,7 @@ export default function ReportsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [patient, setPatient] = useState(null);
   const [openId, setOpenId] = useState(null);
+  const [createExtras, setCreateExtras] = useState({ appointments: [], drugs: [] });
 
   const reports = useList("/reports", { params: { status, kind }, limit: 40 });
   const templates = useAsync(() => request("/reports/templates"), []);
@@ -257,17 +304,33 @@ export default function ReportsPage() {
         onClose={() => {
           setCreateOpen(false);
           setPatient(null);
+          setCreateExtras({ appointments: [], drugs: [] });
         }}
         onSubmit={async (payload) => {
           if (!patient) throw new Error("Selezionare il paziente.");
-          const created = await api.post("/reports", { ...payload, patient_id: patient.id });
+          const appointments = (createExtras.appointments ?? []).filter((item) =>
+            String(item.description ?? "").trim(),
+          );
+          const drugs = createExtras.drugs ?? [];
+          const content = {};
+          if (appointments.length) content.appointments = appointments;
+          if (drugs.length) content.drugs = drugs;
+          const created = await api.post("/reports", {
+            ...payload,
+            patient_id: patient.id,
+            ...(Object.keys(content).length ? { content } : {}),
+          });
           reports.reload();
           setCreateOpen(false);
           setPatient(null);
+          setCreateExtras({ appointments: [], drugs: [] });
           setOpenId(created.id);
         }}
       >
-        <PatientSearchInput selected={patient} onSelect={setPatient} />
+        <div className="space-y-4">
+          <PatientSearchInput selected={patient} onSelect={setPatient} />
+          <ReportExtras value={createExtras} onChange={setCreateExtras} />
+        </div>
       </ActionDialog>
 
       {openId ? (

@@ -37,8 +37,10 @@ from opencare.db.models.radiology import (
 )
 from opencare.domain import enums
 from opencare.domain.actor import Actor
+from opencare.domain.clinical_extras import normalize_appointments, normalize_drugs
 from opencare.repositories.radiology import OPEN_STATUSES, RadiologyRepository, RequestRow
 from opencare.services.audit import AuditService
+from opencare.services.report_mirror import ReportMirror
 
 _TRANSITIONS: dict[str, set[str]] = {
     "REQUESTED": {"SCHEDULED", "ARRIVED", "CANCELLED", "REJECTED"},
@@ -261,10 +263,17 @@ class RadiologyService:
         report = row[6]
         patient = row[1]
         history_rows = await self.repo.patient_history(request.patient_id)
+        report_out = await self._report_out(report)
+        if report_out is not None:
+            extras = await ReportMirror(self.session, self.settings).content(
+                "radiology_report", report.id
+            )
+            report_out["appointments"] = extras.get("appointments", [])
+            report_out["drugs"] = extras.get("drugs", [])
         return {
             "request": self._request_out(row),
             "study": await self._study_out(study),
-            "report": await self._report_out(report),
+            "report": report_out,
             "patient": {
                 "id": patient.id,
                 "chart_number": patient.chart_number,
@@ -464,6 +473,26 @@ class RadiologyService:
         report.comparison_enc = data.get("comparison") or None
         report.critical_finding = bool(data.get("critical_finding", False))
         await self.session.flush()
+        await ReportMirror(self.session, self.settings).upsert(
+            actor=actor,
+            patient_id=request.patient_id,
+            encounter_id=request.encounter_id,
+            kind="RADIOLOGY",
+            source_type="radiology_report",
+            source_id=report.id,
+            plain_text=_report_plain_text(
+                report.technique_enc,
+                report.findings_enc,
+                report.impression_enc,
+                report.recommendation_enc,
+                report.comparison_enc,
+            ),
+            diagnosis=report.impression_enc,
+            content={
+                "appointments": normalize_appointments(data.get("appointments")),
+                "drugs": normalize_drugs(data.get("drugs")),
+            },
+        )
         await self.audit.record(
             action="radiology.report_drafted",
             entity="radiology_report",
@@ -491,6 +520,26 @@ class RadiologyService:
         study.status = "REPORTED"
         request.status = "REPORTED"
         await self.session.flush()
+        await ReportMirror(self.session, self.settings).upsert(
+            actor=actor,
+            patient_id=request.patient_id,
+            encounter_id=request.encounter_id,
+            kind="RADIOLOGY",
+            source_type="radiology_report",
+            source_id=report.id,
+            plain_text=_report_plain_text(
+                report.technique_enc,
+                report.findings_enc,
+                report.impression_enc,
+                report.recommendation_enc,
+                report.comparison_enc,
+            ),
+            diagnosis=report.impression_enc,
+            content=None,
+            signed=True,
+            signer_id=actor.user_id,
+            signer_role=actor.role,
+        )
         await self.audit.record(
             action="radiology.report_signed",
             entity="radiology_report",
@@ -519,6 +568,24 @@ class RadiologyService:
         report.addendum_enc = f"{previous}\n[{stamp}] {text}".strip()
         request = await self._request_or_404(study.request_id)
         await self.session.flush()
+        await ReportMirror(self.session, self.settings).upsert(
+            actor=actor,
+            patient_id=request.patient_id,
+            encounter_id=request.encounter_id,
+            kind="RADIOLOGY",
+            source_type="radiology_report",
+            source_id=report.id,
+            plain_text=_report_plain_text(
+                report.technique_enc,
+                report.findings_enc,
+                report.impression_enc,
+                report.recommendation_enc,
+                report.comparison_enc,
+            ),
+            diagnosis=report.impression_enc,
+            content=None,
+            addendum=f"[{stamp}] {text}",
+        )
         await self.audit.record(
             action="radiology.report_addendum",
             entity="radiology_report",
@@ -737,6 +804,27 @@ class RadiologyService:
             "status": report.status,
             "signed_at": report.signed_at,
         }
+
+
+def _report_plain_text(
+    technique: str | None,
+    findings: str | None,
+    impression: str | None,
+    recommendation: str | None,
+    comparison: str | None,
+) -> str:
+    parts: list[str] = []
+    if technique:
+        parts.append(f"Tecnica: {technique}")
+    if findings:
+        parts.append(f"Reperti: {findings}")
+    if impression:
+        parts.append(f"Conclusione: {impression}")
+    if recommendation:
+        parts.append(f"Consigli: {recommendation}")
+    if comparison:
+        parts.append(f"Confronto: {comparison}")
+    return "\n\n".join(parts)
 
 
 def _as_utc(value: datetime) -> datetime:

@@ -50,6 +50,7 @@ class Report(Base, TimestampMixin):
     __table_args__ = (
         CheckConstraint(enums.sql_in("status", enums.REPORT_STATUSES), name="status"),
         CheckConstraint(enums.sql_in("kind", enums.REPORT_KINDS), name="kind"),
+        UniqueConstraint("source_type", "source_id", name="uq_reports_source"),
         Index("ix_reports_patient", "patient_id", "created_at"),
         Index("ix_reports_encounter", "encounter_id"),
         Index("ix_reports_status", "status", "created_at"),
@@ -72,6 +73,8 @@ class Report(Base, TimestampMixin):
     created_by: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    source_type: Mapped[str | None] = mapped_column(String(24))
+    source_id: Mapped[str | None] = mapped_column(String(26))
 
 
 class ReportVersion(Base):

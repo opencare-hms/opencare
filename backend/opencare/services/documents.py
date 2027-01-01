@@ -40,6 +40,7 @@ from opencare.db.models import (
 )
 from opencare.domain import enums
 from opencare.domain.actor import Actor
+from opencare.domain.clinical_extras import render_extras_html
 from opencare.domain.documents import (
     check_document_transition,
     compute_document_hash,
@@ -643,6 +644,9 @@ class DocumentService:
                 today=utcnow().date().isoformat(),
             ),
         )
+        extras_html = render_extras_html(payload)
+        if extras_html:
+            html = html.replace("</body>", f"{extras_html}\n</body>", 1)
         version = DocumentVersion(
             document_id=document.id,
             version_no=await self.repo.next_version_no(document.id),

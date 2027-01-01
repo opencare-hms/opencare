@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/** Schede in stile "notebook" di Windows: linguette in rilievo unite al pannello. */
 export default function Tabs({ tabs, value, onChange }) {
   return (
-    <div className="mb-2 flex flex-wrap items-end gap-[2px] border-b-2 border-[#8c8c8c] pl-1">
+    <div className="mb-4 flex flex-wrap gap-1 border-b border-slate-200">
       {tabs.map((tab) => {
         const active = tab.id === value;
         return (
@@ -11,19 +10,19 @@ export default function Tabs({ tabs, value, onChange }) {
             key={tab.id}
             type="button"
             onClick={() => onChange(tab.id)}
-            className={`-mb-[2px] flex items-center gap-1.5 border border-[#8c8c8c] border-b-0 px-2 py-[3px] text-[11px] ${
+            className={`-mb-px flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-[13px] font-medium transition-colors ${
               active
-                ? "translate-y-[1px] bg-[#fbfaf7] font-bold text-black shadow-[inset_1px_1px_0_#fff]"
-                : "bg-[#e4e1d7] text-[#2a2926] hover:bg-[#ece9d8]"
+                ? "border-teal-600 text-teal-700"
+                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700"
             }`}
           >
             {tab.label}
             {tab.count !== undefined ? (
               <span
-                className={`border px-1 text-[10px] font-bold tabular-nums ${
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
                   active
-                    ? "border-[#1c4d96] bg-[#dbe4f1] text-[#0a246a]"
-                    : "border-[#a0a0a0] bg-[#f7f6f1] text-[#2a2926]"
+                    ? "bg-teal-50 text-teal-700"
+                    : "bg-slate-100 text-slate-600"
                 }`}
               >
                 {tab.count}

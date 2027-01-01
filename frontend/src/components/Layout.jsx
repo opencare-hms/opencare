@@ -98,16 +98,6 @@ function titleFor(pathname, search) {
   return match?.label ?? "OpenCare";
 }
 
-function WindowButtons() {
-  return (
-    <div className="flex items-center gap-[3px]" aria-hidden="true">
-      <span className="win-button">_</span>
-      <span className="win-button">□</span>
-      <span className="win-button bg-[#c0392b] text-white">×</span>
-    </div>
-  );
-}
-
 export default function Layout() {
   const { user, signOut } = useAuth();
   const structureName = user?.structure?.name ?? "OpenCare";
@@ -141,194 +131,175 @@ export default function Layout() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#d4d0c8]">
-      <div className="retro-titlebar flex h-[26px] shrink-0 items-center justify-between gap-2 px-1.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-[18px] w-[18px] items-center justify-center border border-[#7fa0cc] bg-[#dbe4f1] text-[#0a246a]">
-            <IconHospital className="h-3.5 w-3.5" />
-          </span>
-          <span className="truncate text-[12px] font-bold">
-            {structureName} — Gestionale ospedaliero
-          </span>
-          <span className="hidden truncate text-[11px] text-white/80 sm:inline">
-            [{title}]
-          </span>
-        </div>
-        <WindowButtons />
-      </div>
-
-      <div className="flex flex-1 items-stretch">
-        <aside
-          className={`fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-[#808080] bg-[#ece9d8] shadow-[2px_0_0_rgba(0,0,0,0.2)] transition-transform lg:static lg:w-56 lg:translate-x-0 ${
-            open ? "translate-x-0" : "-translate-x-full"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2 border-b border-[#b5b1a8] bg-[#d4d0c8] px-1.5 py-1">
-            <Link to="/" className="flex min-w-0 items-center gap-1.5">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-[#808080] bg-[#dbe4f1] text-[#0a246a] shadow-[inset_1px_1px_0_#fff]">
-                <IconHospital className="h-4 w-4" />
+    <div className="flex min-h-screen bg-slate-100">
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col bg-slate-900 text-slate-200 transition-transform lg:static lg:w-60 lg:translate-x-0 ${
+          open ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex h-16 items-center justify-between gap-2 border-b border-white/10 px-4">
+          <Link to="/" className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-white">
+              <IconHospital className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-sm font-semibold text-white">
+                {structureName}
               </span>
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate text-[12px] font-bold text-black">
-                  {structureName}
-                </span>
-                <span className="block truncate font-mono text-[10px] text-[#3b3a35]">
-                  {structureCode ? `Codice ${structureCode}` : "versione 2.0"}
-                </span>
+              <span className="block truncate text-[11px] text-slate-400">
+                {structureCode ? `Codice ${structureCode}` : "Gestionale ospedaliero"}
               </span>
-            </Link>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="win-button lg:hidden"
-              aria-label="Chiudi menu"
-            >
-              ×
-            </button>
-          </div>
-
-          <nav className="flex-1 overflow-y-auto p-1.5">
-            {groups.map((group) => (
-              <div key={group.label} className="retro-group mb-2">
-                <p className="border-b border-[#b5b1a8] bg-[#e4e1d7] px-1.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#2a2926]">
-                  {group.label}
-                </p>
-                <div className="p-[2px]">
-                  {group.items.map(({ to, label, icon: Icon, end }) => {
-                    const [base, query] = to.split("?");
-                    const isActive = query
-                      ? current === to
-                      : end
-                        ? location.pathname === base
-                        : location.pathname === base ||
-                          location.pathname.startsWith(`${base}/`);
-                    return (
-                      <Link
-                        key={to}
-                        to={to}
-                        onClick={() => setOpen(false)}
-                        className={`flex items-center gap-1.5 px-1.5 py-[3px] text-[12px] leading-tight ${
-                          isActive
-                            ? "bg-[#316ac5] font-bold text-white"
-                            : "text-black hover:bg-[#dbe4f1]"
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">{label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </nav>
-
-          <div className="border-t border-[#b5b1a8] bg-[#ece9d8] p-1.5">
-            <div className="retro-inset flex items-center gap-2 px-1.5 py-1">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-[#808080] bg-[#d4d0c8] text-[10px] font-bold text-black">
-                {initials(user?.full_name)}
-              </span>
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate text-[11px] font-bold text-black">
-                  {user?.full_name}
-                </span>
-                <span className="block truncate text-[10px] text-[#3b3a35]">
-                  {humanize(user?.professional_role)}
-                </span>
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={signOut}
-              className="mt-1.5 flex w-full items-center gap-1.5 border border-[#b5b1a8] bg-[#e4e1d7] px-1.5 py-[3px] text-[11px] text-[#0a246a] hover:bg-[#dbe4f1]"
-            >
-              <IconLogout className="h-3.5 w-3.5" />
-              Esci
-            </button>
-          </div>
-        </aside>
-
-        {open ? (
+            </span>
+          </Link>
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+            className="rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden"
             aria-label="Chiudi menu"
-          />
-        ) : null}
-
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="retro-toolbar sticky top-0 z-20 flex flex-wrap items-center gap-1.5 px-1.5 py-1">
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="btn px-1.5 py-0 lg:hidden"
-              aria-label="Apri menu"
-            >
-              <IconMenu className="h-4 w-4" />
-            </button>
-            <h1 className="border border-[#a0a0a0] bg-white px-2 py-[1px] text-[12px] font-bold text-black shadow-[inset_1px_1px_0_rgba(0,0,0,0.12)]">
-              {title}
-            </h1>
-
-            {!isSetup ? (
-              <form onSubmit={submitSearch} className="relative ml-auto hidden md:block">
-                <IconSearch className="pointer-events-none absolute left-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#55534c]" />
-                <input
-                  type="search"
-                  value={term}
-                  onChange={(event) => setTerm(event.target.value)}
-                  placeholder="Cerca paziente (cognome, nome, cartella)…"
-                  className="field-input w-64 py-0 pl-6 pr-2"
-                />
-              </form>
-            ) : null}
-
-            <div className="ml-auto flex items-center gap-1.5 md:ml-1">
-              <span className="hidden text-[11px] text-[#2a2926] sm:block">
-                {user?.username}
-              </span>
-              <span className="flex h-6 w-6 items-center justify-center border border-[#808080] bg-[#d4d0c8] text-[10px] font-bold text-black">
-                {initials(user?.full_name)}
-              </span>
-            </div>
-          </header>
-
-          <main className="w-full flex-1 px-2 py-2 lg:px-3">
-            {user?.must_change_password ? (
-              <div className="mb-2 border border-[#a86f00] bg-[#fff8e1] px-2 py-1.5 text-[11px] text-[#4a2f00]">
-                <span className="font-bold">Password temporanea.</span> Per motivi
-                di sicurezza va cambiata prima dell'uso reale.{" "}
-                <Link to="/profilo" className="font-bold underline">
-                  Vai al profilo
-                </Link>
-                .
-              </div>
-            ) : null}
-            <Outlet />
-          </main>
-
+          >
+            <IconClose className="h-4 w-4" />
+          </button>
         </div>
-      </div>
 
-      <footer className="retro-statusbar sticky bottom-0 z-30 flex flex-wrap items-center gap-2 px-2 py-[3px] text-[10px] text-[#2a2926]">
-        <span className="border border-[#a0a0a0] bg-[#f1efe2] px-1.5 py-[1px]">
-          Pronto
-        </span>
-        <span>
-          Utente: <b>{user?.username}</b>
-        </span>
-        <span className="hidden sm:inline">
-          Ruolo: {humanize(user?.professional_role)}
-        </span>
-        <span className="ml-auto tabular-nums">
-          {now.toLocaleDateString("it-IT")}{" "}
-          {now.toLocaleTimeString("it-IT", {
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-        </span>
-      </footer>
+        <nav className="flex-1 overflow-y-auto px-3 py-4">
+          {groups.map((group) => (
+            <div key={group.label} className="mb-5">
+              <p className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                {group.label}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map(({ to, label, icon: Icon, end }) => {
+                  const [base, query] = to.split("?");
+                  const isActive = query
+                    ? current === to
+                    : end
+                      ? location.pathname === base
+                      : location.pathname === base ||
+                        location.pathname.startsWith(`${base}/`);
+                  return (
+                    <Link
+                      key={to}
+                      to={to}
+                      onClick={() => setOpen(false)}
+                      className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors ${
+                        isActive
+                          ? "bg-teal-600 text-white"
+                          : "text-slate-300 hover:bg-white/5 hover:text-white"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="border-t border-white/10 p-3">
+          <div className="flex items-center gap-2.5 rounded-lg bg-white/5 px-2.5 py-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-semibold text-white">
+              {initials(user?.full_name)}
+            </span>
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-xs font-medium text-white">
+                {user?.full_name}
+              </span>
+              <span className="block truncate text-[11px] text-slate-400">
+                {humanize(user?.professional_role)}
+              </span>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={signOut}
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 px-2.5 py-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white"
+          >
+            <IconLogout className="h-4 w-4" />
+            Esci
+          </button>
+        </div>
+      </aside>
+
+      {open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden"
+          aria-label="Chiudi menu"
+        />
+      ) : null}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-16 flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur lg:px-6">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="btn px-2 lg:hidden"
+            aria-label="Apri menu"
+          >
+            <IconMenu className="h-4 w-4" />
+          </button>
+          <h1 className="text-base font-semibold text-slate-900">{title}</h1>
+
+          {!isSetup ? (
+            <form onSubmit={submitSearch} className="relative ml-auto hidden md:block">
+              <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={term}
+                onChange={(event) => setTerm(event.target.value)}
+                placeholder="Cerca paziente (cognome, nome, cartella)…"
+                className="field-input w-72 pl-9"
+              />
+            </form>
+          ) : null}
+
+          <div className="ml-auto flex items-center gap-2 md:ml-2">
+            <span className="hidden text-xs text-slate-500 sm:block">
+              {user?.username}
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700 ring-1 ring-slate-200">
+              {initials(user?.full_name)}
+            </span>
+          </div>
+        </header>
+
+        <main className="w-full flex-1 px-4 py-5 lg:px-6">
+          {user?.must_change_password ? (
+            <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <span className="font-semibold">Password temporanea.</span> Per motivi
+              di sicurezza va cambiata prima dell'uso reale.{" "}
+              <Link to="/profilo" className="font-semibold underline">
+                Vai al profilo
+              </Link>
+              .
+            </div>
+          ) : null}
+          <Outlet />
+        </main>
+
+        <footer className="flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white px-4 py-2.5 text-[11px] text-slate-500 lg:px-6">
+          <span className="flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Pronto
+          </span>
+          <span>
+            Utente: <b className="font-medium text-slate-700">{user?.username}</b>
+          </span>
+          <span className="hidden sm:inline">
+            Ruolo: {humanize(user?.professional_role)}
+          </span>
+          <span className="ml-auto tabular-nums">
+            {now.toLocaleDateString("it-IT")}{" "}
+            {now.toLocaleTimeString("it-IT", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </span>
+        </footer>
+      </div>
     </div>
   );
 }

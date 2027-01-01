@@ -18,13 +18,8 @@ export default function LoginPage() {
 
   if (status === "loading") {
     return (
-      <div
-        className="flex min-h-screen items-center justify-center"
-        style={{ background: "linear-gradient(180deg, #5a86bd 0%, #1b4f8f 100%)" }}
-      >
-        <div className="retro-window px-4 py-3">
-          <Spinner className="h-6 w-6" />
-        </div>
+      <div className="flex min-h-screen items-center justify-center bg-slate-100">
+        <Spinner className="h-6 w-6 text-teal-600" />
       </div>
     );
   }
@@ -48,37 +43,28 @@ export default function LoginPage() {
   }
 
   return (
-    <div
-      className="flex min-h-screen flex-col items-center justify-center gap-2 p-3"
-      style={{ background: "linear-gradient(180deg, #5a86bd 0%, #1b4f8f 100%)" }}
-    >
-      <div className="retro-window w-full max-w-[380px]">
-        <div className="retro-titlebar flex items-center justify-between gap-2 px-1.5 py-[3px]">
-          <span className="flex items-center gap-1.5 text-[12px] font-bold">
-            <IconHospital className="h-4 w-4" />
-            OpenCare — Accesso al sistema
+    <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-8">
+      <div className="w-full max-w-[400px]">
+        <div className="mb-6 flex items-center justify-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-600 text-white shadow-md">
+            <IconHospital className="h-6 w-6" />
           </span>
-          <div className="flex items-center gap-[3px]" aria-hidden="true">
-            <span className="win-button">_</span>
-            <span className="win-button">□</span>
-            <span className="win-button bg-[#c0392b] text-white">×</span>
+          <div>
+            <p className="text-lg font-semibold leading-tight text-slate-900">OpenCare</p>
+            <p className="text-xs text-slate-500">Gestionale ospedaliero</p>
           </div>
         </div>
 
-        <div className="bg-[#ece9d8] p-3">
-          <div className="retro-inset mb-3 flex items-center gap-2 p-2">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#808080] bg-[#dbe4f1] text-[#0a246a]">
-              <IconShield className="h-5 w-5" />
-            </span>
-            <div className="leading-tight">
-              <p className="text-[13px] font-bold text-black">Gestionale ospedaliero</p>
-              <p className="text-[10px] uppercase tracking-wide text-[#3b3a35]">
-                Versione 2.0 · AGPL-3.0-or-later
-              </p>
-            </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-lg">
+          <div className="mb-5 flex items-center gap-2.5 rounded-lg bg-slate-50 px-3 py-2.5">
+            <IconShield className="h-4 w-4 shrink-0 text-teal-700" />
+            <p className="text-xs text-slate-600">
+              Accesso riservato agli operatori autorizzati. Ogni accesso viene
+              registrato nel registro di audit.
+            </p>
           </div>
 
-          <form className="space-y-2.5" onSubmit={handleSubmit} noValidate>
+          <form className="space-y-4" onSubmit={handleSubmit} noValidate>
             <ErrorAlert error={error} />
 
             <Field label="Codice struttura" htmlFor="structure_code">
@@ -131,26 +117,16 @@ export default function LoginPage() {
                 !password
               }
             >
-              {submitting ? <Spinner className="h-3.5 w-3.5 text-white" /> : null}
-              {submitting ? "Accesso in corso…" : "Entra"}
+              {submitting ? <Spinner className="h-4 w-4 text-white" /> : null}
+              {submitting ? "Accesso in corso…" : "Accedi"}
             </button>
           </form>
-
-          <p className="mt-3 border-t border-[#c9c5b9] pt-2 text-[10px] leading-snug text-[#3b3a35]">
-            Gli accessi e le modifiche ai dati sanitari vengono registrati
-            nell'audit log ai sensi del GDPR.
-          </p>
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#a0a0a0] bg-[#ece9d8] px-2 py-[2px] text-[10px] text-[#2a2926] shadow-[inset_0_1px_0_#fff]">
-          <span>Premere «Entra» per accedere</span>
-          <span className="tabular-nums">v2.0</span>
-        </div>
+        <p className="mt-6 text-center text-[11px] text-slate-500">
+          Software libero distribuito con licenza AGPL-3.0-or-later · v2.0
+        </p>
       </div>
-
-      <p className="text-[10px] text-white/85">
-        Software libero distribuito con licenza AGPL-3.0-or-later.
-      </p>
     </div>
   );
 }

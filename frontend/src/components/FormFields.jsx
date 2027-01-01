@@ -71,14 +71,14 @@ export function FormField({ field, value, onChange, id }) {
     );
   } else if (field.type === "checkbox") {
     control = (
-      <label className="flex items-start gap-1.5 pt-[2px] text-[12px] text-[#1a1a1a]">
+      <label className="flex items-start gap-2 pt-1 text-[13px] text-slate-700">
         <input
           id={id}
           name={field.name}
           type="checkbox"
           checked={Boolean(value)}
           onChange={(event) => onChange(event.target.checked)}
-          className="mt-[2px] h-3.5 w-3.5 shrink-0 border border-[#7f9db9] bg-white"
+          className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 bg-white"
         />
         <span>{field.checkboxLabel ?? "Sì"}</span>
       </label>
@@ -115,7 +115,7 @@ export function FormField({ field, value, onChange, id }) {
       )}
       {control}
       {field.hint ? (
-        <p className="mt-0.5 text-[10px] leading-snug text-[#3b3a35]">{field.hint}</p>
+        <p className="mt-1 text-[11px] leading-snug text-slate-500">{field.hint}</p>
       ) : null}
     </div>
   );

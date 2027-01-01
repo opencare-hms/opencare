@@ -6,6 +6,7 @@ import ActionDialog from "../components/ActionDialog.jsx";
 import DataTable from "../components/DataTable.jsx";
 import PageHeader, { StatCard } from "../components/PageHeader.jsx";
 import RadiologyRequestsPanel from "../components/RadiologyRequestsPanel.jsx";
+import ReportExtras from "../components/ReportExtras.jsx";
 import Tabs from "../components/Tabs.jsx";
 import { Badge, Button, Card, ErrorAlert, LoadingBlock } from "../components/ui.jsx";
 import { api, request } from "../lib/api.js";
@@ -103,6 +104,7 @@ export default function ErAccessPage() {
   );
   const [assignOptions, setAssignOptions] = useState({ rooms: [], clinicians: [] });
   const [closureOpen, setClosureOpen] = useState(false);
+  const [closureExtras, setClosureExtras] = useState({ appointments: [], drugs: [] });
 
   useEffect(() => {
     if (!assignOpen) return;
@@ -580,12 +582,24 @@ export default function ErAccessPage() {
         )}
         submitLabel="Chiudi accesso"
         size="lg"
-        onClose={() => setClosureOpen(false)}
+        onClose={() => {
+          setClosureOpen(false);
+          setClosureExtras({ appointments: [], drugs: [] });
+        }}
         onSubmit={async (payload) => {
-          await api.post(`/er/accesses/${accessId}/closure`, payload);
+          await api.post(`/er/accesses/${accessId}/closure`, {
+            ...payload,
+            appointments: (closureExtras.appointments ?? []).filter((item) =>
+              String(item.description ?? "").trim(),
+            ),
+            drugs: closureExtras.drugs ?? [],
+          });
+          setClosureExtras({ appointments: [], drugs: [] });
           reload();
         }}
-      />
+      >
+        <ReportExtras value={closureExtras} onChange={setClosureExtras} />
+      </ActionDialog>
 
       <ActionDialog
         open={noteOpen}

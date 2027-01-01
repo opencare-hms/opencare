@@ -2,6 +2,8 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 
+import { IconClose } from "./icons.jsx";
+
 const SIZES = {
   sm: "max-w-md",
   md: "max-w-lg",
@@ -9,7 +11,6 @@ const SIZES = {
   xl: "max-w-4xl",
 };
 
-/** Finestra di dialogo classica: barra del titolo blu, corpo grigio, piede a rilievo. */
 export default function Modal({
   open,
   title,
@@ -36,7 +37,7 @@ export default function Modal({
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-3">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-sm sm:items-center sm:p-4">
       <button
         type="button"
         aria-label="Chiudi"
@@ -48,32 +49,31 @@ export default function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`retro-window relative flex max-h-[92vh] w-full ${SIZES[size]} flex-col`}
+        className={`relative flex max-h-[92vh] w-full ${SIZES[size]} flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-xl sm:rounded-2xl`}
       >
-        <div className="retro-titlebar flex items-center justify-between gap-3 px-1.5 py-[3px]">
-          <h2 className="truncate text-[12px] font-bold">{title}</h2>
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-semibold text-slate-900">{title}</h2>
+            {description ? (
+              <p className="mt-0.5 text-xs text-slate-500">{description}</p>
+            ) : null}
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="win-button bg-[#c0392b] text-white"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             aria-label="Chiudi"
           >
-            ×
+            <IconClose className="h-4 w-4" />
           </button>
         </div>
 
-        {description ? (
-          <p className="border-b border-[#c9c5b9] bg-[#f4f2ec] px-2.5 py-1.5 text-[11px] text-[#2a2926]">
-            {description}
-          </p>
-        ) : null}
-
-        <div className="flex-1 overflow-y-auto bg-[#fbfaf7] px-2.5 py-2.5 text-[12px]">
+        <div className="flex-1 overflow-y-auto px-5 py-4 text-[13px]">
           {children}
         </div>
 
         {footer ? (
-          <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[#a0a0a0] bg-[#ece9d8] px-2.5 py-2 shadow-[inset_0_1px_0_#fff]">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
             {footer}
           </div>
         ) : null}

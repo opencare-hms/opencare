@@ -36,6 +36,7 @@ from opencare.domain import enums
 from opencare.domain.actor import Actor
 from opencare.repositories.opd import OpdRepository
 from opencare.repositories.patients import PatientRepository
+from opencare.repositories.users import UserRepository
 from opencare.services.audit import AuditService
 
 _APPOINTMENT_TRANSITIONS = {
@@ -143,8 +144,17 @@ class OpdService:
         if (end - start) > timedelta(hours=16):
             raise AppError(422, "opd.slot_range_too_long", {"max_hours": 16})
         clinician_id = str(data.get("clinician_id") or "").strip() or None
-        if clinician_id is not None and await self.session.get(User, clinician_id) is None:
-            raise AppError(404, "admin.user_not_found", {"id": clinician_id})
+        if clinician_id is not None:
+            user = await self.session.get(User, clinician_id)
+            if user is None and actor.user_id:
+                current = await self.session.get(User, actor.user_id)
+                if current is not None:
+                    user = await UserRepository(self.session).get_by_username(
+                        current.organization_id, clinician_id
+                    )
+            if user is None:
+                raise AppError(404, "admin.user_not_found", {"id": clinician_id})
+            clinician_id = user.id
         slots: list[AppointmentSlot] = []
         cursor = start
         while cursor < end:

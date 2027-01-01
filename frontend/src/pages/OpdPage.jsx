@@ -288,7 +288,7 @@ export default function OpdPage() {
           { name: "date", label: "Data", type: "date", required: true, defaultValue: date },
           { name: "start_time", label: "Dalle", type: "time", required: true, defaultValue: "08:00" },
           { name: "end_time", label: "Alle", type: "time", required: true, defaultValue: "13:00" },
-          { name: "clinician_id", label: "Medico (ID utente)" },
+          { name: "clinician_id", label: "Medico (username o ID utente)" },
         ]}
         submitLabel="Genera slot"
         onClose={() => setSlotsOpen(false)}

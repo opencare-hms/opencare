@@ -199,8 +199,29 @@ certificato, attiva il redirect e aggiorna l'origine ammessa.
 | `OPENCARE_ALLOWED_ORIGINS` | `["https://<dominio>"]` | mutazioni con `Origin` diverso → 403 |
 | `OPENCARE_DOCS_ENABLED` | `false` | in produzione la documentazione è comunque spenta |
 | `OPENCARE_ORGANIZATION_NAME` / `_LEGAL_NAME` | intestazione struttura | mostrati in interfaccia |
+| `OPENCARE_ORTHANC_URL` | `http://127.0.0.1:8042` | vuoto = scheda Orthanc disattivata |
+| `OPENCARE_ORTHANC_USERNAME` / `_PASSWORD` | credenziali di `/etc/orthanc/credentials.json` | usate dal backend, mai dal browser |
 
 Dopo ogni modifica al `.env`: `sudo systemctl restart opencare-api`.
+
+### Server DICOM Orthanc
+
+Orthanc (pacchetto Ubuntu `orthanc`) riceve gli esami DICOM sulla porta
+`11112` via VPN (`10.66.66.0/24`, AET `OPENCARE`). L'HTTP `8042` ascolta solo
+in locale: il backend OpenCare ci parla per elencare gli studi, mostrarne
+l'anteprima e importarli. Nel menu Radiologia la scheda **Orthanc** elenca gli
+studi presenti sul server; con **Importa** si sceglie il paziente e la voce del
+nomenclatore e lo studio entra come esame eseguito, pronto per la
+refertazione. Dopo la firma il referto compare anche in **Referti**.
+
+Per la configurazione di Orthanc: utente e password vanno in
+`/etc/orthanc/credentials.json` (non in `orthanc.json`, che il pacchetto
+unisce agli altri file della cartella), `StorageDirectory` in
+`/var/lib/orthanc/db` e limite `MaximumStorageSize` in MB. Con 1 GB di RAM
+serve lo swap (almeno 2 GB).
+
+Dopo l'aggiunta delle variabili nel `.env` e la migrazione
+(`alembic upgrade head`), riavviare `opencare-api`.
 
 Se cambia l'indirizzo con cui si accede (nuovo dominio, IP), aggiornare
 `OPENCARE_ALLOWED_ORIGINS`, altrimenti login e mutazioni rispondono

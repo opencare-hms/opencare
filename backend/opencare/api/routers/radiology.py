@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from opencare.api.deps import (
     client_info,
@@ -30,6 +30,8 @@ from opencare.schemas.radiology import (
     ExamCreateRequest,
     ExamOut,
     ExamUpdateRequest,
+    OrthancImportRequest,
+    OrthancStudyOut,
     ReportDraftRequest,
     ReportOut,
     RequestCreateRequest,
@@ -334,6 +336,43 @@ async def notify_critical(
         data=payload.model_dump(exclude_none=True),
     )
     return ReportOut(**row)
+
+
+# -- Orthanc (server DICOM) ------------------------------------------------
+@router.get("/orthanc/studies", response_model=list[OrthancStudyOut])
+async def orthanc_studies(
+    limit: int = Query(default=200, ge=1, le=500),
+    authentication: Authentication = Depends(require_permission("radiology.read")),
+    service: RadiologyService = Depends(get_radiology_service),
+) -> list[OrthancStudyOut]:
+    del authentication
+    rows = await service.list_orthanc_studies(limit=limit)
+    return [OrthancStudyOut(**row) for row in rows]
+
+
+@router.get("/orthanc/studies/{orthanc_id}/preview")
+async def orthanc_preview(
+    orthanc_id: str,
+    authentication: Authentication = Depends(require_permission("radiology.read")),
+    service: RadiologyService = Depends(get_radiology_service),
+) -> Response:
+    del authentication
+    content = await service.orthanc_preview(orthanc_id)
+    return Response(content=content, media_type="image/png")
+
+
+@router.post("/orthanc/import", response_model=RequestOut, status_code=201)
+async def orthanc_import(
+    payload: OrthancImportRequest,
+    request: Request,
+    authentication: Authentication = Depends(require_permission("radiology.work")),
+    service: RadiologyService = Depends(get_radiology_service),
+) -> RequestOut:
+    row = await service.import_orthanc_study(
+        actor=_actor(request, authentication),
+        data=payload.model_dump(),
+    )
+    return RequestOut(**row)
 
 
 # -- statistiche ----------------------------------------------------------

@@ -67,6 +67,14 @@ class Settings(BaseSettings):
     # Finestra entro cui annullare una dimissione registrata per errore.
     adt_discharge_cancel_minutes: int = 30
 
+    # --- radiologia: server DICOM Orthanc ---------------------------------
+    # Vuoto = integrazione disattivata (la scheda Orthanc segnala che manca la
+    # configurazione). In produzione: http://127.0.0.1:8042 sul server.
+    orthanc_url: str = ""
+    orthanc_username: str = "opencare"
+    orthanc_password: SecretStr = SecretStr("")
+    orthanc_timeout_seconds: int = 8
+
     # --- struttura -------------------------------------------------------
     organization_name: str = "Ospedale Umberto I di Siracusa"
     organization_legal_name: str = "Azienda Sanitaria Provinciale di Siracusa"

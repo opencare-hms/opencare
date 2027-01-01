@@ -145,6 +145,7 @@ class RadiologyStudy(Base, TimestampMixin):
     __table_args__ = (
         UniqueConstraint("request_id", name="uq_radiology_studies_request"),
         UniqueConstraint("accession_number", name="uq_radiology_studies_accession"),
+        UniqueConstraint("orthanc_study_id", name="uq_radiology_studies_orthanc"),
         CheckConstraint(
             enums.sql_in("status", RADIOLOGY_STUDY_STATUSES), name="status"
         ),
@@ -181,6 +182,8 @@ class RadiologyStudy(Base, TimestampMixin):
     notes_enc: Mapped[str | None] = mapped_column(
         EncryptedString(aad="radiology_studies.notes")
     )
+    # Identificativo dello studio sul server Orthanc, se importato da lì.
+    orthanc_study_id: Mapped[str | None] = mapped_column(String(64))
 
 
 class RadiologyReport(Base, TimestampMixin):

@@ -13,6 +13,7 @@ import {
   RadiologyPriorityBadge,
   RadiologyStatusBadge,
 } from "../components/RadiologyRequestsPanel.jsx";
+import OrthancPanel from "../components/OrthancPanel.jsx";
 import ReportExtras from "../components/ReportExtras.jsx";
 import Tabs from "../components/Tabs.jsx";
 import {
@@ -31,6 +32,7 @@ const TAB_LIST = [
   { id: "agenda", label: "Agenda" },
   { id: "richieste", label: "Richieste" },
   { id: "refertazione", label: "Refertazione" },
+  { id: "orthanc", label: "Orthanc" },
   { id: "catalogo", label: "Catalogo" },
   { id: "statistiche", label: "Statistiche" },
 ];
@@ -1313,6 +1315,14 @@ export default function RadiologyPage() {
             emptyDescription="Tutti gli esami eseguiti hanno un referto firmato."
           />
         </Card>
+      ) : null}
+
+      {tab === "orthanc" ? (
+        <OrthancPanel
+          refreshKey={refreshKey}
+          onOpenRequest={(id) => setSearchParams({ request: id })}
+          onChanged={refresh}
+        />
       ) : null}
 
       {tab === "catalogo" ? (

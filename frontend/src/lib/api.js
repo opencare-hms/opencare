@@ -234,6 +234,13 @@ const MESSAGES = {
   "lab.range_invalid": "Intervallo di riferimento non valido.",
   "imaging.modality_invalid": "Modalità imaging non valida.",
   "imaging.body_part_required": "Indicare la parte del corpo.",
+  "radiology.orthanc_not_configured":
+    "Orthanc non è configurato: aggiungere OPENCARE_ORTHANC_URL e la password nel file .env del server e riavviare il servizio OpenCare.",
+  "radiology.orthanc_unavailable":
+    "Orthanc non risponde (codice {status}): controllare che il servizio orthanc sia attivo sulla VM.",
+  "radiology.orthanc_study_not_found": "Studio non trovato su Orthanc.",
+  "radiology.orthanc_already_imported": "Questo studio Orthanc è già stato importato in Radiologia.",
+  "radiology.orthanc_study_required": "Indicare lo studio Orthanc da importare.",
 
   // Farmacia
   "pharmacy.item_not_found": "Articolo non trovato.",

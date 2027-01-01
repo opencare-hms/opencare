@@ -159,6 +159,31 @@ class CriticalNotifyRequest(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
 
 
+class OrthancStudyOut(BaseModel):
+    orthanc_id: str
+    study_instance_uid: str
+    patient_name: str
+    patient_id: str
+    birth_date: str | None
+    study_date: str | None
+    study_time: str | None
+    description: str
+    accession_number: str
+    modalities: list[str]
+    series_count: int
+    instances_count: int
+    request_id: str | None = None
+    open_care_study_id: str | None = None
+
+
+class OrthancImportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    orthanc_study_id: str = Field(min_length=1, max_length=64)
+    patient_id: str = Field(min_length=1, max_length=26)
+    exam_id: str = Field(min_length=1, max_length=26)
+
+
 class StudyOut(BaseModel):
     id: str
     request_id: str
@@ -177,6 +202,7 @@ class StudyOut(BaseModel):
     dose_dlp: float | None
     status: str
     notes: str | None
+    orthanc_study_id: str | None = None
 
 
 class ReportOut(BaseModel):

@@ -185,6 +185,23 @@ class RadiologyRepository:
     async def study(self, study_id: str) -> RadiologyStudy | None:
         return await self.session.get(RadiologyStudy, study_id)
 
+    async def studies_by_orthanc_ids(
+        self, orthanc_ids: list[str]
+    ) -> list[RadiologyStudy]:
+        if not orthanc_ids:
+            return []
+        statement = select(RadiologyStudy).where(
+            RadiologyStudy.orthanc_study_id.in_(orthanc_ids)
+        )
+        return list((await self.session.scalars(statement)).all())
+
+    async def study_by_orthanc_id(self, orthanc_id: str) -> RadiologyStudy | None:
+        return await self.session.scalar(
+            select(RadiologyStudy).where(
+                RadiologyStudy.orthanc_study_id == orthanc_id
+            )
+        )
+
     async def add_study(self, study: RadiologyStudy) -> RadiologyStudy:
         self.session.add(study)
         await self.session.flush()

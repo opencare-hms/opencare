@@ -40,6 +40,7 @@ from opencare.domain.actor import Actor
 from opencare.domain.clinical_extras import normalize_appointments, normalize_drugs
 from opencare.repositories.radiology import OPEN_STATUSES, RadiologyRepository, RequestRow
 from opencare.services.audit import AuditService
+from opencare.services.orthanc import OrthancClient
 from opencare.services.report_mirror import ReportMirror
 
 _TRANSITIONS: dict[str, set[str]] = {
@@ -676,6 +677,106 @@ class RadiologyService:
             ],
         }
 
+    # -- Orthanc (server DICOM) -------------------------------------------
+    async def list_orthanc_studies(self, *, limit: int = 200) -> list[dict[str, Any]]:
+        studies = await OrthancClient(self.settings).list_studies(limit=limit)
+        linked_rows = await self.repo.studies_by_orthanc_ids(
+            [item["orthanc_id"] for item in studies]
+        )
+        linked = {row.orthanc_study_id: row for row in linked_rows}
+        out: list[dict[str, Any]] = []
+        for item in studies:
+            study = linked.get(item["orthanc_id"])
+            out.append(
+                {
+                    **item,
+                    "request_id": study.request_id if study else None,
+                    "open_care_study_id": study.id if study else None,
+                }
+            )
+        out.sort(
+            key=lambda entry: (
+                entry.get("study_date") or "",
+                entry.get("study_time") or "",
+            ),
+            reverse=True,
+        )
+        return out
+
+    async def orthanc_preview(self, orthanc_id: str) -> bytes:
+        return await OrthancClient(self.settings).preview(orthanc_id)
+
+    async def import_orthanc_study(
+        self, *, actor: Actor, data: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        orthanc_id = str(data.get("orthanc_study_id") or "").strip()
+        if not orthanc_id:
+            raise AppError(422, "radiology.orthanc_study_required")
+        patient = await self.repo.patient(str(data.get("patient_id") or ""))
+        if patient is None:
+            raise AppError(404, "patient.not_found")
+        exam = await self.repo.exam(str(data.get("exam_id") or ""))
+        if exam is None:
+            raise AppError(404, "radiology.exam_not_found")
+        if await self.repo.study_by_orthanc_id(orthanc_id) is not None:
+            raise AppError(409, "radiology.orthanc_already_imported")
+        remote = await OrthancClient(self.settings).study(orthanc_id)
+
+        accession = str(remote.get("accession_number") or "").strip()
+        if (
+            not accession
+            or len(accession) > 48
+            or await self.repo.accession_exists(accession)
+        ):
+            accession = await self._accession()
+        modality = next(
+            (
+                item
+                for item in remote.get("modalities", [])
+                if item in enums.IMAGING_MODALITIES
+            ),
+            exam.modality,
+        )
+        performed_at = _orthanc_datetime(
+            remote.get("study_date"), remote.get("study_time")
+        ) or utcnow()
+        request = RadiologyRequest(
+            id=new_ulid(),
+            patient_id=patient.id,
+            exam_id=exam.id,
+            priority="ROUTINE",
+            status="COMPLETED",
+            requested_by=actor.user_id,
+            requested_at=performed_at,
+        )
+        await self.repo.add_request(request)
+        study = RadiologyStudy(
+            id=new_ulid(),
+            request_id=request.id,
+            accession_number=accession,
+            modality=modality,
+            body_part=exam.body_part,
+            performed_at=performed_at,
+            technologist_id=actor.user_id,
+            equipment=remote.get("description") or None,
+            contrast_used=False,
+            images_count=remote.get("instances_count") or None,
+            status="ACQUIRED",
+            orthanc_study_id=orthanc_id,
+        )
+        await self.repo.add_study(study)
+        await self.audit.record(
+            action="radiology.orthanc_imported",
+            entity="radiology_study",
+            entity_id=study.id,
+            patient_id=patient.id,
+            actor=actor,
+            reason=orthanc_id,
+        )
+        await self.session.commit()
+        row = await self.repo.request_row(request.id)
+        return self._request_out(row)
+
     # -- helper -----------------------------------------------------------
     async def _request_or_404(self, request_id: str) -> RadiologyRequest:
         request = await self.repo.request(request_id)
@@ -781,6 +882,7 @@ class RadiologyService:
             "dose_dlp": float(study.dose_dlp) if study.dose_dlp is not None else None,
             "status": study.status,
             "notes": study.notes_enc,
+            "orthanc_study_id": study.orthanc_study_id,
         }
 
     async def _report_out(self, report: RadiologyReport | None) -> dict[str, Any] | None:
@@ -804,6 +906,15 @@ class RadiologyService:
             "status": report.status,
             "signed_at": report.signed_at,
         }
+
+
+def _orthanc_datetime(study_date: str | None, study_time: str | None) -> datetime | None:
+    if not study_date:
+        return None
+    try:
+        return datetime.fromisoformat(f"{study_date}T{study_time or '00:00:00'}")
+    except ValueError:
+        return None
 
 
 def _report_plain_text(

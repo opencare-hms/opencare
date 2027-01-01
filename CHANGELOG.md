@@ -10,6 +10,9 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ### Aggiunto
 
+- Integrazione con Orthanc (server DICOM): scheda **Orthanc** in Radiologia con elenco studi, anteprima e import nel flusso di refertazione; migrazione `0016`, variabili `OPENCARE_ORTHANC_*` nel `.env`, script `deploy/setup-orthanc.sh`.
+- Script di seed in `deploy/seed/`: `seed_catalogo.py` (183 esami di laboratorio, 293 farmaci) e `seed_radiologia.py` (119 esami di radiologia), idempotenti; uso: `sudo python3 deploy/seed/seed_catalogo.py`.
+- Guida all'accesso tramite VPN e alla pagina "serve la VPN": `docs/06-accesso-vpn.md`.
 - Client Windows: tasto **Ricarica** in basso a destra (per ricaricare dopo aver attivato WireGuard); `build.bat` controlla che `dist\OpenCareClient.exe` esista e spiega che `build\OpenCareClient\OpenCareClient.pkg` è solo un file temporaneo.
 - Pagina "OpenCare è accessibile solo tramite VPN" (`deploy/vpn-required.html`) al posto del 403 di nginx per chi non è nella VPN (HTTP 403, stesso codice).
 

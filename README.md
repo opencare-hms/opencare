@@ -20,7 +20,7 @@ di dominio, che non sono proteggibili.
 - Come citare il software: [`CITATION.cff`](CITATION.cff)
 - Esercizio in produzione (installazione, backup, aggiornamenti, go-live):
   [`production.md`](production.md)
-- Documentazione di progetto: [`docs/`](docs) e riepiloghi di fase in [`steps/`](steps)
+- Documentazione di progetto: [`docs/`](docs) (accesso VPN: [`docs/06-accesso-vpn.md`](docs/06-accesso-vpn.md)) e riepiloghi di fase in [`steps/`](steps)
 
 ## Stato
 

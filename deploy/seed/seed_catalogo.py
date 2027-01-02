@@ -525,6 +525,57 @@ DRUGS = [
 ]
 
 
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load_rows(module_name: str, columns: int) -> list[tuple[str, ...]]:
+    """Legge le righe "campo|campo|..." dai file catalogo_*.py accanto allo script."""
+    path = os.path.join(_SCRIPT_DIR, f"{module_name}.py")
+    if not os.path.isfile(path):
+        return []
+    namespace: dict = {}
+    with open(path, encoding="utf-8") as handle:
+        exec(compile(handle.read(), path, "exec"), namespace)
+    rows: list[tuple[str, ...]] = []
+    for line in namespace.get("DATA", "").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = tuple(part.strip() for part in line.split("|"))
+        if len(parts) != columns:
+            raise ValueError(f"{module_name}: riga non valida: {line}")
+        rows.append(parts)
+    return rows
+
+
+for _index in range(1, 6):
+    for _code, _name, _specimen, _unit, _result_type in _load_rows(
+        f"catalogo_lab_{_index}", 5
+    ):
+        LAB_TESTS.append(
+            (_code, _name, _specimen, None if _unit == "-" else _unit, _result_type)
+        )
+
+_USED_DRUG_CODES: set[str] = {row[0] for row in DRUGS}
+
+
+def _unique_drug_code(code: str) -> str:
+    """Piu' farmaci possono condividere il codice ATC: il codice interno resta unico."""
+    candidate = code
+    suffix = 2
+    while candidate in _USED_DRUG_CODES:
+        candidate = f"{code}-{suffix}"
+        suffix += 1
+    _USED_DRUG_CODES.add(candidate)
+    return candidate
+
+
+for _index in range(1, 9):
+    for _atc, _name, _unit, _controlled in _load_rows(
+        f"catalogo_farmaci_{_index}", 4
+    ):
+        DRUGS.append((_unique_drug_code(_atc), _name, _unit, _atc, _controlled == "1"))
+
 _ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 
@@ -604,6 +655,7 @@ def main() -> int:
 
     print(f"Esami aggiunti: {lab_added}, gia' presenti: {lab_skipped}")
     print(f"Farmaci aggiunti: {drug_added}, gia' presenti: {drug_skipped}")
+    print(f"Catalogo dello script: {len(LAB_TESTS)} esami, {len(DRUGS)} farmaci")
     return 0
 
 

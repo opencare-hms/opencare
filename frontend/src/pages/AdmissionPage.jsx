@@ -54,7 +54,7 @@ export default function AdmissionPage() {
     () => request(`/adt/admissions/${admissionId}`),
     [admissionId],
   );
-  const departments = useAsync(() => request("/admin/departments"), []);
+  const departments = useAsync(() => request("/reference/departments"), []);
   const dischargeTypes = useAsync(() => request("/adt/discharge-types"), []);
   const documentTemplates = useList("/document-templates", {
     limit: 100,

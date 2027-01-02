@@ -18,6 +18,7 @@ from opencare.db.models import (
     Patient,
     RadiologyExam,
     RadiologyReport,
+    RadiologyReportTemplate,
     RadiologyRequest,
     RadiologyStudy,
     Room,
@@ -228,16 +229,63 @@ class RadiologyRepository:
         return report
 
     async def reports_awaiting_signature(self, *, limit: int = 100) -> list[RequestRow]:
+        """Esami da refertare: prima gli immediati, poi gli urgenti, poi gli altri."""
         statement = (
             self._request_select()
             .where(
                 RadiologyStudy.id.is_not(None),
                 (RadiologyReport.id.is_(None)) | (RadiologyReport.status == "DRAFT"),
             )
-            .order_by(RadiologyStudy.performed_at)
+            .order_by(_PRIORITY_ORDER, RadiologyStudy.performed_at)
             .limit(limit)
         )
         return list((await self.session.execute(statement)).all())
+
+    async def previous_signed_reports(
+        self, patient_id: str, *, exclude_study_id: str | None = None, limit: int = 10
+    ) -> list[RequestRow]:
+        """Ultimi referti firmati del paziente, dal più recente."""
+        statement = (
+            self._request_select()
+            .where(
+                RadiologyRequest.patient_id == patient_id,
+                RadiologyReport.status == "FINAL",
+            )
+            .order_by(RadiologyStudy.performed_at.desc())
+            .limit(limit + 1)
+        )
+        rows = list((await self.session.execute(statement)).all())
+        if exclude_study_id:
+            rows = [
+                row
+                for row in rows
+                if row[5] is not None and row[5].id != exclude_study_id
+            ]
+        return rows[:limit]
+
+    # -- modelli di referto -----------------------------------------------
+    async def report_templates(
+        self, *, modality: str | None = None
+    ) -> list[RadiologyReportTemplate]:
+        statement = select(RadiologyReportTemplate).order_by(
+            RadiologyReportTemplate.name
+        )
+        if modality:
+            statement = statement.where(
+                (RadiologyReportTemplate.modality == modality)
+                | (RadiologyReportTemplate.modality.is_(None))
+            )
+        return list((await self.session.scalars(statement)).all())
+
+    async def report_template(self, template_id: str) -> RadiologyReportTemplate | None:
+        return await self.session.get(RadiologyReportTemplate, template_id)
+
+    async def add_report_template(
+        self, template: RadiologyReportTemplate
+    ) -> RadiologyReportTemplate:
+        self.session.add(template)
+        await self.session.flush()
+        return template
 
     async def signed_reports(
         self, *, date_from: datetime, date_to: datetime

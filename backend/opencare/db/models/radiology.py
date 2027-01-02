@@ -27,6 +27,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -138,6 +139,31 @@ class RadiologyRequest(Base, TimestampMixin):
     )
 
 
+class RadiologyReportTemplate(Base, TimestampMixin):
+    """Modello di referto: testo pronto da richiamare in refertazione.
+
+    Non contiene dati del paziente: è un testo riutilizzabile per tipo di esame.
+    ``exam_id`` può essere vuoto per un modello valido per tutta la modalità.
+    """
+
+    __tablename__ = "radiology_report_templates"
+    __table_args__ = (
+        Index("ix_radiology_report_templates_modality", "modality", "active"),
+    )
+
+    id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    modality: Mapped[str | None] = mapped_column(String(12))
+    exam_id: Mapped[str | None] = mapped_column(
+        ForeignKey("radiology_exams.id", ondelete="SET NULL")
+    )
+    technique: Mapped[str | None] = mapped_column(Text)
+    findings: Mapped[str | None] = mapped_column(Text)
+    impression: Mapped[str | None] = mapped_column(Text)
+    recommendation: Mapped[str | None] = mapped_column(Text)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
 class RadiologyStudy(Base, TimestampMixin):
     """Esecuzione tecnica dell'esame, legata alla richiesta."""
 
@@ -151,6 +177,7 @@ class RadiologyStudy(Base, TimestampMixin):
         ),
         Index("ix_radiology_studies_performed", "performed_at"),
         Index("ix_radiology_studies_room", "room_id", "performed_at"),
+        Index("ix_radiology_studies_assigned", "assigned_radiologist_id"),
     )
 
     id: Mapped[str] = mapped_column(String(26), primary_key=True, default=new_ulid)
@@ -165,6 +192,11 @@ class RadiologyStudy(Base, TimestampMixin):
     )
     technologist_id: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    # Radiologo che ha preso in carico l'esame: evita che due persone
+    # scrivano la stessa bozza nello stesso momento.
+    assigned_radiologist_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
     )
     room_id: Mapped[str | None] = mapped_column(
         ForeignKey("rooms.id", ondelete="SET NULL")

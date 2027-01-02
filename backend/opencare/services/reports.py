@@ -208,6 +208,7 @@ class ReportService:
         self, *, actor: Actor, report_id: str, data: Mapping[str, Any]
     ) -> ReportVersion:
         report = await self._report_or_404(report_id)
+        self._ensure_not_mirrored(report)
         current = await self._current(report)
         if current.status not in ("DRAFT", "RECTIFIED"):
             raise AppError(409, "report.version_not_editable", {"status": current.status})
@@ -257,6 +258,7 @@ class ReportService:
         data: Mapping[str, Any],
     ) -> ReportVersion:
         report = await self._report_or_404(report_id)
+        self._ensure_not_mirrored(report)
         version = await self._current_version(report, version_no)
         if version.status != "DRAFT":
             raise AppError(409, "report.version_immutable", {"status": version.status})
@@ -302,6 +304,7 @@ class ReportService:
         self, *, actor: Actor, report_id: str, version_no: int
     ) -> ReportVersion:
         report = await self._report_or_404(report_id)
+        self._ensure_not_mirrored(report)
         version = await self._current_version(report, version_no)
         check_report_transition(version.status, "IN_VALIDATION")
         validate_submit(
@@ -325,6 +328,7 @@ class ReportService:
         self, *, actor: Actor, report_id: str, version_no: int, reason: str | None
     ) -> ReportVersion:
         report = await self._report_or_404(report_id)
+        self._ensure_not_mirrored(report)
         version = await self._current_version(report, version_no)
         check_report_transition(version.status, "DRAFT")
         cleaned = require_reason(reason, minimum=10)
@@ -346,6 +350,7 @@ class ReportService:
         self, *, actor: Actor, report_id: str, version_no: int
     ) -> ReportVersion:
         report = await self._report_or_404(report_id)
+        self._ensure_not_mirrored(report)
         version = await self._current_version(report, version_no)
         check_report_transition(version.status, "VALIDATED")
         if (
@@ -376,6 +381,7 @@ class ReportService:
         signature_method: str = "SIMPLE",
     ) -> tuple[ReportSignature, ReportArtifact]:
         report = await self._report_or_404(report_id)
+        self._ensure_not_mirrored(report)
         version = await self._current_version(report, version_no)
         existing = await self.repo.signature(version.id)
         if existing is not None or version.status in ("SIGNED", "RECTIFIED"):
@@ -421,6 +427,7 @@ class ReportService:
         self, *, actor: Actor, report_id: str, version_no: int, data: Mapping[str, Any]
     ) -> ReportVersion:
         report = await self._report_or_404(report_id)
+        self._ensure_not_mirrored(report)
         current = await self._current_version(report, version_no)
         reason = validate_addendum(
             current_status=current.status, reason=data.get("reason")
@@ -474,6 +481,7 @@ class ReportService:
         reason: str | None,
     ) -> ReportVersion:
         report = await self._report_or_404(report_id)
+        self._ensure_not_mirrored(report)
         version = await self._current_version(report, version_no)
         if version.status == "SIGNED":
             raise AppError(409, "report.signed_cannot_be_cancelled")
@@ -696,6 +704,14 @@ class ReportService:
         if encounter.patient_id != patient_id:
             raise AppError(409, "report.encounter_patient_mismatch")
         return encounter
+
+    @staticmethod
+    def _ensure_not_mirrored(report: Report) -> None:
+        """Un referto copiato da Radiologia o PS si modifica solo dalla fonte."""
+        if report.source_type:
+            raise AppError(
+                409, "report.mirrored_source", {"source_type": report.source_type}
+            )
 
     async def _report_or_404(self, report_id: str) -> Report:
         report = await self.repo.get(report_id)

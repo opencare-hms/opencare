@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import ActionDialog from "../components/ActionDialog.jsx";
 import DataTable from "../components/DataTable.jsx";
@@ -154,6 +155,7 @@ function DocumentDetail({ documentId, onClose, onChanged }) {
 }
 
 export default function DocumentsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [status, setStatus] = useState("");
   const [kind, setKind] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -161,6 +163,21 @@ export default function DocumentsPage() {
   const [patient, setPatient] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [createValues, setCreateValues] = useState({});
+
+  // Apertura diretta dalla cartella paziente: /documenti?open=<id>.
+  const requestedOpen = searchParams.get("open");
+  useEffect(() => {
+    if (requestedOpen) setOpenId(requestedOpen);
+  }, [requestedOpen]);
+
+  function closeDetail() {
+    setOpenId(null);
+    if (requestedOpen) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("open");
+      setSearchParams(next, { replace: true });
+    }
+  }
 
   const documents = useList("/documents", { params: { status, kind }, limit: 40 });
   const templates = useList("/document-templates", { limit: 100 });
@@ -302,7 +319,7 @@ export default function DocumentsPage() {
       {openId ? (
         <DocumentDetail
           documentId={openId}
-          onClose={() => setOpenId(null)}
+          onClose={closeDetail}
           onChanged={documents.reload}
         />
       ) : null}

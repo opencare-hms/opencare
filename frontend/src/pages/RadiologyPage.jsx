@@ -15,6 +15,7 @@ import {
 } from "../components/RadiologyRequestsPanel.jsx";
 import OrthancPanel from "../components/OrthancPanel.jsx";
 import ReportExtras from "../components/ReportExtras.jsx";
+import StudyPreview from "../components/StudyPreview.jsx";
 import Tabs from "../components/Tabs.jsx";
 import {
   Alert,
@@ -25,6 +26,7 @@ import {
   LoadingBlock,
 } from "../components/ui.jsx";
 import { api, describeError, request } from "../lib/api.js";
+import { useAuth } from "../lib/auth.jsx";
 import { formatDateTime, formatMinutes, humanize } from "../lib/format.js";
 import { useAsync } from "../lib/useList.js";
 
@@ -302,6 +304,21 @@ function ReportDialog({ row, onClose, onSaved }) {
     () => (row ? request(`/radiology/requests/${row.id}`) : Promise.resolve(null)),
     [row?.id],
   );
+  const templates = useAsync(() => request("/radiology/report-templates"), []);
+  const previous = useAsync(
+    () =>
+      row
+        ? request(`/radiology/requests/${row.id}/previous-reports`)
+        : Promise.resolve([]),
+    [row?.id],
+  );
+  const [templateId, setTemplateId] = useState("");
+  const [previousId, setPreviousId] = useState("");
+  const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [templateBusy, setTemplateBusy] = useState(false);
+  const [templateError, setTemplateError] = useState(null);
+  const [templateSaved, setTemplateSaved] = useState(false);
 
   const existing = detail.data?.report;
   useEffect(() => {
@@ -322,6 +339,70 @@ function ReportDialog({ row, onClose, onSaved }) {
 
   function change(name, value) {
     setForm((previous) => ({ ...previous, [name]: value }));
+  }
+
+  const templateRows = (Array.isArray(templates.data) ? templates.data : []).filter(
+    (item) =>
+      item.active &&
+      (!item.exam_id || item.exam_id === row?.exam_id) &&
+      (!item.modality || item.modality === row?.modality),
+  );
+  const previousRows = Array.isArray(previous.data) ? previous.data : [];
+
+  function applyTemplate(value) {
+    setTemplateId(value);
+    const template = templateRows.find((item) => item.id === value);
+    if (!template) return;
+    setForm((current) => ({
+      ...current,
+      ...(template.technique ? { technique: template.technique } : {}),
+      ...(template.findings ? { findings: template.findings } : {}),
+      ...(template.impression ? { impression: template.impression } : {}),
+      ...(template.recommendation ? { recommendation: template.recommendation } : {}),
+    }));
+  }
+
+  function applyPrevious(value) {
+    setPreviousId(value);
+    const item = previousRows.find((entry) => entry.report_id === value);
+    if (!item) return;
+    const label = `${item.exam_name} del ${formatDateTime(item.performed_at)}`;
+    setForm((current) => ({
+      ...current,
+      ...(item.technique ? { technique: item.technique } : {}),
+      ...(item.findings ? { findings: item.findings } : {}),
+      ...(item.impression ? { impression: item.impression } : {}),
+      ...(item.recommendation ? { recommendation: item.recommendation } : {}),
+      comparison: `Confronto con ${label}.`,
+    }));
+  }
+
+  async function saveAsTemplate() {
+    if (templateName.trim().length < 3) {
+      setTemplateError(new Error("Indicare un nome di almeno 3 caratteri."));
+      return;
+    }
+    setTemplateBusy(true);
+    setTemplateError(null);
+    try {
+      await api.post("/radiology/report-templates", {
+        name: templateName.trim(),
+        modality: row?.modality,
+        ...(row?.exam_id ? { exam_id: row.exam_id } : {}),
+        technique: form.technique || undefined,
+        findings: form.findings || undefined,
+        impression: form.impression || undefined,
+        recommendation: form.recommendation || undefined,
+      });
+      templates.reload();
+      setTemplateName("");
+      setSaveTemplateOpen(false);
+      setTemplateSaved(true);
+    } catch (caught) {
+      setTemplateError(caught);
+    } finally {
+      setTemplateBusy(false);
+    }
   }
 
   async function save(sign) {
@@ -397,6 +478,49 @@ function ReportDialog({ row, onClose, onSaved }) {
             </span>
           </div>
         ) : null}
+        {detail.data?.study?.orthanc_study_id ? (
+          <StudyPreview orthancId={detail.data.study.orthanc_study_id} />
+        ) : null}
+        <div className="grid gap-3 rounded-lg border border-teal-100 bg-teal-50/40 p-3 sm:grid-cols-2">
+          <Field label="Modello di referto" hint="Compila i campi con il testo pronto.">
+            <select
+              className="field-input"
+              value={templateId}
+              onChange={(event) => applyTemplate(event.target.value)}
+            >
+              <option value="">— Nessun modello —</option>
+              {templateRows.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                  {item.exam_name ? ` · ${item.exam_name}` : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field
+            label="Copia da referto precedente"
+            hint={
+              previousRows.length
+                ? "Riempie i campi con il referto scelto."
+                : "Nessun referto firmato precedente per questo paziente."
+            }
+          >
+            <select
+              className="field-input"
+              value={previousId}
+              onChange={(event) => applyPrevious(event.target.value)}
+              disabled={!previousRows.length}
+            >
+              <option value="">— Nessun referto —</option>
+              {previousRows.map((item) => (
+                <option key={item.report_id} value={item.report_id}>
+                  {item.exam_name} · {formatDateTime(item.performed_at)}
+                  {item.radiologist_name ? ` · ${item.radiologist_name}` : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
         <Field label="Tecnica">
           <textarea
             className="field-input min-h-14"
@@ -448,6 +572,37 @@ function ReportDialog({ row, onClose, onSaved }) {
             Repere critico: richiede comunicazione tracciata al clinico richiedente.
           </span>
         </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => setSaveTemplateOpen((value) => !value)}
+            disabled={!form.findings && !form.impression}
+          >
+            Salva come modello
+          </Button>
+          {templateSaved ? (
+            <span className="text-xs text-emerald-700">Modello salvato.</span>
+          ) : null}
+        </div>
+        {saveTemplateOpen ? (
+          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-3">
+            <label className="min-w-56 flex-1">
+              <span className="field-label">Nome del modello</span>
+              <input
+                className="field-input"
+                value={templateName}
+                onChange={(event) => setTemplateName(event.target.value)}
+                placeholder="Es. TC torace HRCT normale"
+              />
+            </label>
+            <Button onClick={saveAsTemplate} disabled={templateBusy}>
+              {templateBusy ? "Salvataggio…" : "Salva modello"}
+            </Button>
+          </div>
+        ) : null}
+        {templateError ? (
+          <Alert tone="error">{describeError(templateError)}</Alert>
+        ) : null}
         <p className="text-xs text-slate-500">
           La bozza è modificabile. Dopo la firma il referto è definitivo: si integra solo
           con un addendum.
@@ -588,6 +743,10 @@ function DetailDialog({ requestId, onClose, onSaved }) {
               )}
             </div>
           </div>
+
+          {study?.orthanc_study_id ? (
+            <StudyPreview orthancId={study.orthanc_study_id} />
+          ) : null}
 
           {report ? (
             <div className="rounded-lg border border-slate-200 p-3">
@@ -851,9 +1010,150 @@ function ExamDialog({ open, onClose, onSaved, exam }) {
   );
 }
 
+function TemplateDialog({ open, onClose, onSaved, template, exams }) {
+  const [form, setForm] = useState({
+    name: template?.name ?? "",
+    modality: template?.modality ?? "",
+    exam_id: template?.exam_id ?? "",
+    technique: template?.technique ?? "",
+    findings: template?.findings ?? "",
+    impression: template?.impression ?? "",
+    recommendation: template?.recommendation ?? "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  function change(name, value) {
+    setForm((previous) => ({ ...previous, [name]: value }));
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const payload = {
+        name: form.name,
+        modality: form.modality || null,
+        exam_id: form.exam_id || null,
+        technique: form.technique || null,
+        findings: form.findings || null,
+        impression: form.impression || null,
+        recommendation: form.recommendation || null,
+      };
+      if (template) {
+        await api.patch(`/radiology/report-templates/${template.id}`, payload);
+      } else {
+        await api.post("/radiology/report-templates", payload);
+      }
+      onSaved();
+      onClose();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const examChoices = form.modality
+    ? exams.filter((item) => item.modality === form.modality)
+    : exams;
+
+  return (
+    <Modal
+      open={open}
+      title={template ? `Modifica ${template.name}` : "Nuovo modello di referto"}
+      onClose={onClose}
+      size="lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            Annulla
+          </Button>
+          <Button type="submit" form="radiology-template" disabled={busy}>
+            {busy ? "Salvataggio…" : "Salva"}
+          </Button>
+        </>
+      }
+    >
+      <form id="radiology-template" onSubmit={submit} className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Nome">
+            <input
+              className="field-input"
+              value={form.name}
+              onChange={(event) => change("name", event.target.value)}
+              required
+              minLength={3}
+            />
+          </Field>
+          <Field label="Modalità" hint="Vuoto: valido per tutte.">
+            <select
+              className="field-input"
+              value={form.modality}
+              onChange={(event) => change("modality", event.target.value)}
+            >
+              <option value="">Tutte</option>
+              {MODALITIES.map((value) => (
+                <option key={value} value={value}>
+                  {MODALITY_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Esame" hint="Vuoto: valido per la modalità.">
+            <select
+              className="field-input"
+              value={form.exam_id}
+              onChange={(event) => change("exam_id", event.target.value)}
+            >
+              <option value="">Qualsiasi esame</option>
+              {examChoices.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <Field label="Tecnica">
+          <textarea
+            className="field-input min-h-14"
+            value={form.technique}
+            onChange={(event) => change("technique", event.target.value)}
+          />
+        </Field>
+        <Field label="Reperti">
+          <textarea
+            className="field-input min-h-24"
+            value={form.findings}
+            onChange={(event) => change("findings", event.target.value)}
+          />
+        </Field>
+        <Field label="Conclusione">
+          <textarea
+            className="field-input min-h-20"
+            value={form.impression}
+            onChange={(event) => change("impression", event.target.value)}
+          />
+        </Field>
+        <Field label="Consigli / follow-up">
+          <textarea
+            className="field-input min-h-14"
+            value={form.recommendation}
+            onChange={(event) => change("recommendation", event.target.value)}
+          />
+        </Field>
+        {error ? <Alert tone="error">{describeError(error)}</Alert> : null}
+      </form>
+    </Modal>
+  );
+}
+
 /* ------------------------------------------------------------------- page */
 
 export default function RadiologyPage() {
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState("agenda");
   const [modality, setModality] = useState("");
@@ -868,6 +1168,7 @@ export default function RadiologyPage() {
   const [cancelFor, setCancelFor] = useState(null);
   const [reportFor, setReportFor] = useState(null);
   const [examDialog, setExamDialog] = useState(null);
+  const [templateDialog, setTemplateDialog] = useState(null);
   const focusId = searchParams.get("request");
 
   const refresh = () => setRefreshKey((value) => value + 1);
@@ -892,9 +1193,10 @@ export default function RadiologyPage() {
   );
   const awaiting = useAsync(() => request("/radiology/awaiting-report"), [refreshKey]);
   const exams = useAsync(() => request("/radiology/exams"), [refreshKey]);
+  const templatesState = useAsync(() => request("/radiology/report-templates"), [refreshKey]);
   const stats = useAsync(() => request("/radiology/stats"), [refreshKey]);
-  const roomsState = useAsync(() => request("/admin/rooms?limit=200"), []);
-  const departments = useAsync(() => request("/admin/departments"), []);
+  const roomsState = useAsync(() => request("/reference/rooms"), []);
+  const departments = useAsync(() => request("/reference/departments"), []);
 
   const radiologyId = rowsOf(departments.data).find((d) => d.code === "RAD")?.id;
   const roomRows = rowsOf(roomsState.data);
@@ -912,6 +1214,12 @@ export default function RadiologyPage() {
   const awaitingRows = rowsOf(awaiting.data);
   const statsData = stats.data;
   const examRows = rowsOf(exams.data);
+  const templateRows = rowsOf(templatesState.data);
+
+  async function claimStudy(row, action) {
+    await api.post(`/radiology/studies/${row.study_id}/${action}`, {});
+    refresh();
+  }
 
   function closeFocus() {
     const next = new URLSearchParams(searchParams);
@@ -1254,6 +1562,21 @@ export default function RadiologyPage() {
               },
               { key: "exam_name", label: "Esame" },
               {
+                key: "priority",
+                label: "Priorità",
+                render: (row) => <RadiologyPriorityBadge priority={row.priority} />,
+              },
+              {
+                key: "assigned_radiologist_name",
+                label: "In carico",
+                render: (row) =>
+                  row.assigned_radiologist_name ? (
+                    <Badge tone="teal">{row.assigned_radiologist_name}</Badge>
+                  ) : (
+                    <span className="text-xs text-slate-400">Libero</span>
+                  ),
+              },
+              {
                 key: "accession_number",
                 label: "Accession",
                 render: (row) => (
@@ -1283,30 +1606,61 @@ export default function RadiologyPage() {
                 key: "actions",
                 label: "",
                 align: "right",
-                render: (row) => (
-                  <span className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      className="text-xs font-semibold text-slate-600 hover:underline"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setSearchParams({ request: row.id });
-                      }}
-                    >
-                      Scheda
-                    </button>
-                    <button
-                      type="button"
-                      className="text-xs font-semibold text-teal-700 hover:underline"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setReportFor(row);
-                      }}
-                    >
-                      Referta
-                    </button>
-                  </span>
-                ),
+                render: (row) => {
+                  const mine = row.assigned_radiologist_id === user?.id;
+                  const claimedByOther =
+                    Boolean(row.assigned_radiologist_id) && !mine;
+                  return (
+                    <span className="flex flex-wrap justify-end gap-2">
+                      <button
+                        type="button"
+                        className="text-xs font-semibold text-slate-600 hover:underline"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setSearchParams({ request: row.id });
+                        }}
+                      >
+                        Scheda
+                      </button>
+                      {!row.assigned_radiologist_id && row.study_id ? (
+                        <button
+                          type="button"
+                          className="text-xs font-semibold text-teal-700 hover:underline"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            claimStudy(row, "claim");
+                          }}
+                        >
+                          Prendi in carico
+                        </button>
+                      ) : null}
+                      {mine && row.study_id ? (
+                        <button
+                          type="button"
+                          className="text-xs font-semibold text-slate-600 hover:underline"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            claimStudy(row, "release");
+                          }}
+                        >
+                          Rilascia
+                        </button>
+                      ) : null}
+                      {!claimedByOther ? (
+                        <button
+                          type="button"
+                          className="text-xs font-semibold text-teal-700 hover:underline"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setReportFor(row);
+                          }}
+                        >
+                          Referta
+                        </button>
+                      ) : null}
+                    </span>
+                  );
+                },
               },
             ]}
             rows={awaitingRows}
@@ -1397,6 +1751,83 @@ export default function RadiologyPage() {
             rows={examRows}
             loading={exams.loading}
             emptyTitle="Catalogo vuoto"
+          />
+        </Card>
+      ) : null}
+
+      {tab === "catalogo" ? (
+        <Card className="mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">Modelli di referto</h2>
+              <p className="text-xs text-slate-500">
+                Testi pronti per esame o modalità, richiamabili in refertazione.
+              </p>
+            </div>
+            <Button onClick={() => setTemplateDialog({ template: null })}>
+              Nuovo modello
+            </Button>
+          </div>
+          {templatesState.error ? (
+            <div className="p-4">
+              <ErrorAlert error={templatesState.error} />
+            </div>
+          ) : null}
+          <DataTable
+            dense
+            columns={[
+              { key: "name", label: "Nome" },
+              {
+                key: "modality",
+                label: "Modalità",
+                render: (row) =>
+                  row.modality ? (MODALITY_LABELS[row.modality] ?? row.modality) : "Tutte",
+              },
+              {
+                key: "exam_name",
+                label: "Esame",
+                render: (row) => row.exam_name ?? "Qualsiasi",
+              },
+              {
+                key: "impression",
+                label: "Conclusione",
+                render: (row) => (
+                  <span className="line-clamp-2 block max-w-md text-xs text-slate-600">
+                    {row.impression || "—"}
+                  </span>
+                ),
+              },
+              {
+                key: "actions",
+                label: "",
+                align: "right",
+                render: (row) => (
+                  <span className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-teal-700 hover:underline"
+                      onClick={() => setTemplateDialog({ template: row })}
+                    >
+                      Modifica
+                    </button>
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-rose-600 hover:underline"
+                      onClick={async () => {
+                        await api.del(`/radiology/report-templates/${row.id}`);
+                        refresh();
+                      }}
+                    >
+                      Elimina
+                    </button>
+                  </span>
+                ),
+              },
+            ]}
+            rows={templateRows}
+            loading={templatesState.loading}
+            emptyTitle="Nessun modello di referto"
+            emptyDescription="Crea un modello dal Catalogo o salva un referto come modello in refertazione."
           />
         </Card>
       ) : null}
@@ -1505,6 +1936,15 @@ export default function RadiologyPage() {
           open
           exam={examDialog.exam}
           onClose={() => setExamDialog(null)}
+          onSaved={refresh}
+        />
+      ) : null}
+      {templateDialog ? (
+        <TemplateDialog
+          open
+          template={templateDialog.template}
+          exams={examRows}
+          onClose={() => setTemplateDialog(null)}
           onSaved={refresh}
         />
       ) : null}

@@ -51,7 +51,7 @@ export default function PharmacyPage() {
     [tab, start, end],
   );
   const alerts = useAsync(() => request("/pharmacy/alerts"), []);
-  const departmentsState = useAsync(() => request("/admin/departments"), []);
+  const departmentsState = useAsync(() => request("/reference/departments"), []);
 
   const itemOptions = items.items.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }));
   const itemLabel = (id) => itemOptions.find((option) => option.value === id)?.label ?? id;

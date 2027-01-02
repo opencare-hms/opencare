@@ -28,6 +28,7 @@ from opencare.core.timeutil import naive_utc, utcnow
 from opencare.db.models import (
     RadiologyExam,
     RadiologyReport,
+    RadiologyReportTemplate,
     RadiologyRequest,
     RadiologyStudy,
 )
@@ -79,6 +80,7 @@ class RadiologyService:
         self.settings = settings
         self.repo = RadiologyRepository(session)
         self.audit = AuditService(session)
+        self._user_names: dict[str, str | None] = {}
 
     # -- catalogo ---------------------------------------------------------
     async def list_exams(self, *, active_only: bool = False) -> list[dict[str, Any]]:
@@ -162,6 +164,118 @@ class RadiologyService:
         await self.session.commit()
         return self._exam_out(exam)
 
+    # -- modelli di referto ------------------------------------------------
+    async def list_report_templates(
+        self, *, modality: str | None = None
+    ) -> list[dict[str, Any]]:
+        rows = await self.repo.report_templates(modality=modality)
+        return [await self._template_out(row) for row in rows]
+
+    async def _template_out(
+        self, template: RadiologyReportTemplate
+    ) -> dict[str, Any]:
+        exam = (
+            await self.repo.exam(template.exam_id) if template.exam_id else None
+        )
+        return {
+            "id": template.id,
+            "name": template.name,
+            "modality": template.modality,
+            "exam_id": template.exam_id,
+            "exam_name": exam.name if exam else None,
+            "technique": template.technique,
+            "findings": template.findings,
+            "impression": template.impression,
+            "recommendation": template.recommendation,
+            "active": template.active,
+        }
+
+    async def create_report_template(
+        self, *, actor: Actor, data: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        name = str(data.get("name") or "").strip()
+        if len(name) < 3:
+            raise AppError(422, "radiology.template_name_required")
+        exam_id = data.get("exam_id") or None
+        modality = data.get("modality") or None
+        if exam_id:
+            exam = await self.repo.exam(str(exam_id))
+            if exam is None:
+                raise AppError(404, "radiology.exam_not_found")
+            modality = modality or exam.modality
+        if modality is not None and modality not in enums.IMAGING_MODALITIES:
+            raise AppError(422, "imaging.modality_invalid", {"modality": modality})
+        template = RadiologyReportTemplate(
+            id=new_ulid(),
+            name=name,
+            modality=modality,
+            exam_id=str(exam_id) if exam_id else None,
+            technique=data.get("technique") or None,
+            findings=data.get("findings") or None,
+            impression=data.get("impression") or None,
+            recommendation=data.get("recommendation") or None,
+            active=bool(data.get("active", True)),
+        )
+        await self.repo.add_report_template(template)
+        await self.audit.record(
+            action="radiology.template_created",
+            entity="radiology_report_template",
+            entity_id=template.id,
+            actor=actor,
+            reason=template.name,
+        )
+        await self.session.commit()
+        return await self._template_out(template)
+
+    async def update_report_template(
+        self, *, actor: Actor, template_id: str, data: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        template = await self.repo.report_template(template_id)
+        if template is None:
+            raise AppError(404, "radiology.template_not_found")
+        if "exam_id" in data:
+            exam_id = data["exam_id"] or None
+            if exam_id:
+                exam = await self.repo.exam(str(exam_id))
+                if exam is None:
+                    raise AppError(404, "radiology.exam_not_found")
+            template.exam_id = str(exam_id) if exam_id else None
+        if "modality" in data:
+            modality = data["modality"] or None
+            if modality is not None and modality not in enums.IMAGING_MODALITIES:
+                raise AppError(422, "imaging.modality_invalid", {"modality": modality})
+            template.modality = modality
+        if data.get("name"):
+            template.name = str(data["name"]).strip()
+        for field in ("technique", "findings", "impression", "recommendation"):
+            if field in data:
+                setattr(template, field, data[field] or None)
+        if data.get("active") is not None:
+            template.active = bool(data["active"])
+        await self.session.flush()
+        await self.audit.record(
+            action="radiology.template_updated",
+            entity="radiology_report_template",
+            entity_id=template.id,
+            actor=actor,
+        )
+        await self.session.commit()
+        return await self._template_out(template)
+
+    async def delete_report_template(self, *, actor: Actor, template_id: str) -> None:
+        template = await self.repo.report_template(template_id)
+        if template is None:
+            raise AppError(404, "radiology.template_not_found")
+        await self.session.delete(template)
+        await self.audit.record(
+            action="radiology.template_deleted",
+            entity="radiology_report_template",
+            entity_id=template_id,
+            actor=actor,
+            reason=template.name,
+        )
+        await self.session.commit()
+
     # -- richieste --------------------------------------------------------
     async def create_request(
         self, *, actor: Actor, data: Mapping[str, Any]
@@ -221,11 +335,11 @@ class RadiologyService:
         )
         await self.session.commit()
         row = await self.repo.request_row(request.id)
-        return self._request_out(row)
+        return await self._request_out(row)
 
     async def list_requests(self, **filters: Any) -> list[dict[str, Any]]:
         rows = await self.repo.request_rows(**filters)
-        return [self._request_out(row) for row in rows]
+        return [await self._request_out(row) for row in rows]
 
     async def worklist(
         self, *, date: str | None = None, modality: str | None = None
@@ -250,7 +364,7 @@ class RadiologyService:
         return {
             "date": date or utcnow().date().isoformat(),
             "generated_at": utcnow(),
-            "rows": [self._request_out(row) for row in rows],
+            "rows": [await self._request_out(row) for row in rows],
             "counts_by_status": counts_status,
             "counts_by_priority": counts_priority,
         }
@@ -272,7 +386,7 @@ class RadiologyService:
             report_out["appointments"] = extras.get("appointments", [])
             report_out["drugs"] = extras.get("drugs", [])
         return {
-            "request": self._request_out(row),
+            "request": await self._request_out(row),
             "study": await self._study_out(study),
             "report": report_out,
             "patient": {
@@ -284,11 +398,46 @@ class RadiologyService:
                 "sex": patient.sex,
             },
             "history": [
-                self._request_out(item)
+                await self._request_out(item)
                 for item in history_rows
                 if item[0].id != request.id
             ][:10],
         }
+
+    async def previous_reports(self, request_id: str) -> list[dict[str, Any]]:
+        """Referti firmati precedenti dello stesso paziente, da cui copiare."""
+        row = await self.repo.request_row(request_id)
+        if row is None:
+            raise AppError(404, "radiology.request_not_found")
+        request = row[0]
+        study = row[5]
+        rows = await self.repo.previous_signed_reports(
+            request.patient_id, exclude_study_id=study.id if study else None
+        )
+        out: list[dict[str, Any]] = []
+        for item in rows:
+            history_request, _patient, exam, _room, _user, history_study, report = item
+            if history_study is None or report is None:
+                continue
+            radiologist = await self._user_name(report.radiologist_id)
+            out.append(
+                {
+                    "report_id": report.id,
+                    "study_id": history_study.id,
+                    "request_id": history_request.id,
+                    "exam_name": exam.name,
+                    "modality": exam.modality,
+                    "performed_at": history_study.performed_at,
+                    "signed_at": report.signed_at,
+                    "radiologist_name": radiologist,
+                    "technique": report.technique_enc,
+                    "findings": report.findings_enc,
+                    "impression": report.impression_enc,
+                    "recommendation": report.recommendation_enc,
+                    "comparison": report.comparison_enc,
+                }
+            )
+        return out
 
     async def schedule(
         self, *, actor: Actor, request_id: str, data: Mapping[str, Any]
@@ -319,7 +468,7 @@ class RadiologyService:
             reason=request.scheduled_at.isoformat(),
         )
         await self.session.commit()
-        return self._request_out(await self.repo.request_row(request.id))
+        return await self._request_out(await self.repo.request_row(request.id))
 
     async def arrive(
         self, *, actor: Actor, request_id: str, data: Mapping[str, Any]
@@ -338,7 +487,7 @@ class RadiologyService:
             actor=actor,
         )
         await self.session.commit()
-        return self._request_out(await self.repo.request_row(request.id))
+        return await self._request_out(await self.repo.request_row(request.id))
 
     async def start(
         self, *, actor: Actor, request_id: str, data: Mapping[str, Any]
@@ -386,7 +535,7 @@ class RadiologyService:
             reason=study.accession_number,
         )
         await self.session.commit()
-        return self._request_out(await self.repo.request_row(request.id))
+        return await self._request_out(await self.repo.request_row(request.id))
 
     async def complete(
         self, *, actor: Actor, request_id: str, data: Mapping[str, Any]
@@ -416,7 +565,7 @@ class RadiologyService:
             reason=f"{study.images_count or 0} immagini",
         )
         await self.session.commit()
-        return self._request_out(await self.repo.request_row(request.id))
+        return await self._request_out(await self.repo.request_row(request.id))
 
     async def cancel(
         self, *, actor: Actor, request_id: str, data: Mapping[str, Any]
@@ -439,12 +588,64 @@ class RadiologyService:
             reason=reason,
         )
         await self.session.commit()
-        return self._request_out(await self.repo.request_row(request.id))
+        return await self._request_out(await self.repo.request_row(request.id))
+
+    async def claim(self, *, actor: Actor, study_id: str) -> dict[str, Any]:
+        """Presa in carico dell'esame da parte del radiologo."""
+        study = await self.repo.study(study_id)
+        if study is None:
+            raise AppError(404, "radiology.study_not_found")
+        if study.status == "REPORTED":
+            raise AppError(409, "radiology.report_signed")
+        if (
+            study.assigned_radiologist_id
+            and study.assigned_radiologist_id != actor.user_id
+        ):
+            name = await self._user_name(study.assigned_radiologist_id)
+            raise AppError(
+                409, "radiology.study_claimed", {"radiologist": name or "altro radiologo"}
+            )
+        study.assigned_radiologist_id = actor.user_id
+        request = await self._request_or_404(study.request_id)
+        await self.session.flush()
+        await self.audit.record(
+            action="radiology.study_claimed",
+            entity="radiology_study",
+            entity_id=study.id,
+            patient_id=request.patient_id,
+            actor=actor,
+        )
+        await self.session.commit()
+        return await self._request_out(await self.repo.request_row(request.id))
+
+    async def release(self, *, actor: Actor, study_id: str) -> dict[str, Any]:
+        """Rilascia la presa in carico (solo chi l'ha aperta o un amministratore)."""
+        study = await self.repo.study(study_id)
+        if study is None:
+            raise AppError(404, "radiology.study_not_found")
+        if (
+            study.assigned_radiologist_id
+            and study.assigned_radiologist_id != actor.user_id
+            and actor.role != "admin"
+        ):
+            raise AppError(409, "radiology.study_claimed_by_other")
+        study.assigned_radiologist_id = None
+        request = await self._request_or_404(study.request_id)
+        await self.session.flush()
+        await self.audit.record(
+            action="radiology.study_released",
+            entity="radiology_study",
+            entity_id=study.id,
+            patient_id=request.patient_id,
+            actor=actor,
+        )
+        await self.session.commit()
+        return await self._request_out(await self.repo.request_row(request.id))
 
     # -- refertazione -----------------------------------------------------
     async def awaiting_report(self) -> list[dict[str, Any]]:
         rows = await self.repo.reports_awaiting_signature()
-        return [self._request_out(row) for row in rows]
+        return [await self._request_out(row) for row in rows]
 
     async def save_report(
         self, *, actor: Actor, study_id: str, data: Mapping[str, Any]
@@ -458,6 +659,15 @@ class RadiologyService:
         report = await self.repo.report_by_study(study.id)
         if report is not None and report.status == "FINAL":
             raise AppError(409, "radiology.report_signed")
+        if (
+            study.assigned_radiologist_id
+            and study.assigned_radiologist_id != actor.user_id
+        ):
+            name = await self._user_name(study.assigned_radiologist_id)
+            raise AppError(
+                409, "radiology.study_claimed", {"radiologist": name or "altro radiologo"}
+            )
+        study.assigned_radiologist_id = actor.user_id
         if report is None:
             report = RadiologyReport(
                 id=new_ulid(),
@@ -467,6 +677,8 @@ class RadiologyService:
                 critical_finding=False,
             )
             await self.repo.add_report(report)
+        else:
+            report.radiologist_id = actor.user_id
         report.technique_enc = data.get("technique") or None
         report.findings_enc = str(data["findings"])
         report.impression_enc = str(data["impression"])
@@ -775,7 +987,7 @@ class RadiologyService:
         )
         await self.session.commit()
         row = await self.repo.request_row(request.id)
-        return self._request_out(row)
+        return await self._request_out(row)
 
     # -- helper -----------------------------------------------------------
     async def _request_or_404(self, request_id: str) -> RadiologyRequest:
@@ -798,12 +1010,23 @@ class RadiologyService:
 
     async def _accession(self) -> str:
         for _attempt in range(5):
-            candidate = f"ACC-{utcnow():%Y%m%d}-{new_ulid()[:6]}"
+            # I primi caratteri dell'ULID sono il timestamp: due esami aperti
+            # nello stesso millisecondo avrebbero lo stesso prefisso. La parte
+            # finale e' casuale ed evita la collisione dell'accession.
+            candidate = f"ACC-{utcnow():%Y%m%d}-{new_ulid()[-6:]}"
             if not await self.repo.accession_exists(candidate):
                 return candidate
         raise AppError(500, "radiology.accession_conflict")
 
-    def _request_out(self, row: RequestRow) -> dict[str, Any]:
+    async def _user_name(self, user_id: str | None) -> str | None:
+        if not user_id:
+            return None
+        if user_id not in self._user_names:
+            user = await self.repo.user(user_id)
+            self._user_names[user_id] = user.full_name if user else None
+        return self._user_names[user_id]
+
+    async def _request_out(self, row: RequestRow) -> dict[str, Any]:
         (
             request,
             patient,
@@ -823,6 +1046,7 @@ class RadiologyService:
             if request.status in OPEN_STATUSES
             else None
         )
+        assigned_id = study.assigned_radiologist_id if study else None
         return {
             "id": request.id,
             "patient_id": request.patient_id,
@@ -855,6 +1079,10 @@ class RadiologyService:
             "cancelled_reason": request.cancelled_reason_enc,
             "waiting_minutes": waiting,
             "notes": request.notes_enc,
+            "assigned_radiologist_id": assigned_id,
+            "assigned_radiologist_name": (
+                await self._user_name(assigned_id) if assigned_id else None
+            ),
         }
 
     async def _study_out(self, study: RadiologyStudy | None) -> dict[str, Any] | None:
@@ -883,6 +1111,12 @@ class RadiologyService:
             "status": study.status,
             "notes": study.notes_enc,
             "orthanc_study_id": study.orthanc_study_id,
+            "assigned_radiologist_id": study.assigned_radiologist_id,
+            "assigned_radiologist_name": (
+                await self._user_name(study.assigned_radiologist_id)
+                if study.assigned_radiologist_id
+                else None
+            ),
         }
 
     async def _report_out(self, report: RadiologyReport | None) -> dict[str, Any] | None:

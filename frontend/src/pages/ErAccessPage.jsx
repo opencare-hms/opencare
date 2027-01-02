@@ -109,7 +109,7 @@ export default function ErAccessPage() {
   useEffect(() => {
     if (!assignOpen) return;
     let cancelled = false;
-    Promise.all([request("/er/board"), request("/admin/users?limit=100")])
+    Promise.all([request("/er/board"), request("/reference/users")])
       .then(([board, users]) => {
         if (cancelled) return;
         const list = (value) => (Array.isArray(value) ? value : (value?.items ?? []));
@@ -131,7 +131,7 @@ export default function ErAccessPage() {
     () => api.get(`/er/accesses/${accessId}`),
     [accessId],
   );
-  const { data: departmentRows } = useAsync(() => api.get("/admin/departments"), []);
+  const { data: departmentRows } = useAsync(() => api.get("/reference/departments"), []);
   const departments = (departmentRows ?? []).map((department) => ({
     value: department.id,
     label: department.name,

@@ -263,7 +263,7 @@ export default function AdtPage() {
   const [bedDialog, setBedDialog] = useState(null);
 
   const boardState = useAsync(() => request("/adt/board"), []);
-  const departmentsState = useAsync(() => request("/admin/departments"), []);
+  const departmentsState = useAsync(() => request("/reference/departments"), []);
   const admissions = useList("/adt/admissions", {
     params: { department_id: departmentFilter, active_only: activeOnly },
     limit: 40,

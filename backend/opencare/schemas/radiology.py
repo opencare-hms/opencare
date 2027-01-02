@@ -93,6 +93,8 @@ class RequestOut(BaseModel):
     cancelled_reason: str | None = None
     waiting_minutes: int | None = None
     notes: str | None = None
+    assigned_radiologist_id: str | None = None
+    assigned_radiologist_name: str | None = None
 
 
 class ScheduleRequest(BaseModel):
@@ -184,6 +186,61 @@ class OrthancImportRequest(BaseModel):
     exam_id: str = Field(min_length=1, max_length=26)
 
 
+class TemplateCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=3, max_length=120)
+    modality: str | None = Field(default=None, pattern="^(RX|CT|MR|US|MAMMO|OTHER)$")
+    exam_id: str | None = None
+    technique: str | None = Field(default=None, max_length=4000)
+    findings: str | None = Field(default=None, max_length=20000)
+    impression: str | None = Field(default=None, max_length=5000)
+    recommendation: str | None = Field(default=None, max_length=5000)
+    active: bool = True
+
+
+class TemplateUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=3, max_length=120)
+    modality: str | None = Field(default=None, pattern="^(RX|CT|MR|US|MAMMO|OTHER)$")
+    exam_id: str | None = None
+    technique: str | None = Field(default=None, max_length=4000)
+    findings: str | None = Field(default=None, max_length=20000)
+    impression: str | None = Field(default=None, max_length=5000)
+    recommendation: str | None = Field(default=None, max_length=5000)
+    active: bool | None = None
+
+
+class TemplateOut(BaseModel):
+    id: str
+    name: str
+    modality: str | None
+    exam_id: str | None
+    exam_name: str | None = None
+    technique: str | None
+    findings: str | None
+    impression: str | None
+    recommendation: str | None
+    active: bool
+
+
+class PreviousReportOut(BaseModel):
+    report_id: str
+    study_id: str
+    request_id: str
+    exam_name: str
+    modality: str
+    performed_at: UtcDatetime
+    signed_at: UtcDatetime | None
+    radiologist_name: str | None = None
+    technique: str | None
+    findings: str | None
+    impression: str | None
+    recommendation: str | None
+    comparison: str | None
+
+
 class StudyOut(BaseModel):
     id: str
     request_id: str
@@ -203,6 +260,8 @@ class StudyOut(BaseModel):
     status: str
     notes: str | None
     orthanc_study_id: str | None = None
+    assigned_radiologist_id: str | None = None
+    assigned_radiologist_name: str | None = None
 
 
 class ReportOut(BaseModel):

@@ -32,6 +32,7 @@ from opencare.schemas.radiology import (
     ExamUpdateRequest,
     OrthancImportRequest,
     OrthancStudyOut,
+    PreviousReportOut,
     ReportDraftRequest,
     ReportOut,
     RequestCreateRequest,
@@ -40,6 +41,9 @@ from opencare.schemas.radiology import (
     ScheduleRequest,
     StartRequest,
     StatsOut,
+    TemplateCreateRequest,
+    TemplateOut,
+    TemplateUpdateRequest,
     WorklistOut,
 )
 from opencare.services.auth import Authentication
@@ -106,6 +110,61 @@ async def update_exam(
         data=payload.model_dump(exclude_unset=True),
     )
     return ExamOut(**row)
+
+
+# -- modelli di referto ---------------------------------------------------
+@router.get("/report-templates", response_model=list[TemplateOut])
+async def list_report_templates(
+    modality: str | None = Query(default=None),
+    authentication: Authentication = Depends(require_permission("radiology.read")),
+    service: RadiologyService = Depends(get_radiology_service),
+) -> list[TemplateOut]:
+    del authentication
+    rows = await service.list_report_templates(modality=modality)
+    return [TemplateOut(**row) for row in rows]
+
+
+@router.post("/report-templates", response_model=TemplateOut, status_code=201)
+async def create_report_template(
+    payload: TemplateCreateRequest,
+    request: Request,
+    authentication: Authentication = Depends(require_permission("radiology.report")),
+    service: RadiologyService = Depends(get_radiology_service),
+) -> TemplateOut:
+    row = await service.create_report_template(
+        actor=_actor(request, authentication),
+        data=payload.model_dump(exclude_none=True),
+    )
+    return TemplateOut(**row)
+
+
+@router.patch("/report-templates/{template_id}", response_model=TemplateOut)
+async def update_report_template(
+    template_id: str,
+    payload: TemplateUpdateRequest,
+    request: Request,
+    authentication: Authentication = Depends(require_permission("radiology.report")),
+    service: RadiologyService = Depends(get_radiology_service),
+) -> TemplateOut:
+    row = await service.update_report_template(
+        actor=_actor(request, authentication),
+        template_id=template_id,
+        data=payload.model_dump(exclude_unset=True),
+    )
+    return TemplateOut(**row)
+
+
+@router.delete("/report-templates/{template_id}", status_code=204)
+async def delete_report_template(
+    template_id: str,
+    request: Request,
+    authentication: Authentication = Depends(require_permission("radiology.report")),
+    service: RadiologyService = Depends(get_radiology_service),
+) -> Response:
+    await service.delete_report_template(
+        actor=_actor(request, authentication), template_id=template_id
+    )
+    return Response(status_code=204)
 
 
 # -- richieste ------------------------------------------------------------
@@ -276,7 +335,41 @@ async def patient_history(
     return [RequestOut(**row) for row in rows]
 
 
+@router.get("/requests/{request_id}/previous-reports", response_model=list[PreviousReportOut])
+async def previous_reports(
+    request_id: str,
+    authentication: Authentication = Depends(require_permission("radiology.report")),
+    service: RadiologyService = Depends(get_radiology_service),
+) -> list[PreviousReportOut]:
+    del authentication
+    return [
+        PreviousReportOut(**row) for row in await service.previous_reports(request_id)
+    ]
+
+
 # -- refertazione ---------------------------------------------------------
+@router.post("/studies/{study_id}/claim", response_model=RequestOut)
+async def claim_study(
+    study_id: str,
+    request: Request,
+    authentication: Authentication = Depends(require_permission("radiology.report")),
+    service: RadiologyService = Depends(get_radiology_service),
+) -> RequestOut:
+    row = await service.claim(actor=_actor(request, authentication), study_id=study_id)
+    return RequestOut(**row)
+
+
+@router.post("/studies/{study_id}/release", response_model=RequestOut)
+async def release_study(
+    study_id: str,
+    request: Request,
+    authentication: Authentication = Depends(require_permission("radiology.report")),
+    service: RadiologyService = Depends(get_radiology_service),
+) -> RequestOut:
+    row = await service.release(actor=_actor(request, authentication), study_id=study_id)
+    return RequestOut(**row)
+
+
 @router.post("/studies/{study_id}/report", response_model=ReportOut)
 async def save_report(
     study_id: str,

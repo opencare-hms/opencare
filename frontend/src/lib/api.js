@@ -241,6 +241,11 @@ const MESSAGES = {
   "radiology.orthanc_study_not_found": "Studio non trovato su Orthanc.",
   "radiology.orthanc_already_imported": "Questo studio Orthanc è già stato importato in Radiologia.",
   "radiology.orthanc_study_required": "Indicare lo studio Orthanc da importare.",
+  "radiology.study_claimed": "L'esame è già in carico a {radiologist}.",
+  "radiology.study_claimed_by_other": "L'esame è in carico a un altro radiologo.",
+  "radiology.template_name_required": "Indicare un nome per il modello di referto.",
+  "radiology.template_not_found": "Modello di referto non trovato.",
+  "report.mirrored_source": "Referto copiato da un'altra scheda: si modifica dalla scheda di origine.",
 
   // Farmacia
   "pharmacy.item_not_found": "Articolo non trovato.",

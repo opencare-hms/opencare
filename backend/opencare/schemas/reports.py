@@ -148,6 +148,8 @@ class ReportSummaryOut(BaseModel):
     diagnosis: str | None
     icd10_code: str | None
     created_at: UtcDatetime
+    source_type: str | None = None
+    source_id: str | None = None
 
 
 class ReportDetailOut(BaseModel):
@@ -279,6 +281,8 @@ def to_detail(detail: ReportDetail) -> ReportDetailOut:
         diagnosis=detail.version.diagnosis_enc if detail.version else None,
         icd10_code=detail.version.icd10_code if detail.version else None,
         created_at=report.created_at,
+        source_type=report.source_type,
+        source_id=report.source_id,
     )
     return ReportDetailOut(
         report=summary,

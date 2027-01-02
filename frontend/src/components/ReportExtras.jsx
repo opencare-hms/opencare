@@ -20,7 +20,7 @@ export default function ReportExtras({ value, onChange, disabled = false }) {
   const [quantity, setQuantity] = useState("1");
   const [drugFilter, setDrugFilter] = useState("");
 
-  const catalog = useAsync(() => request("/pharmacy/items"), []);
+  const catalog = useAsync(() => request("/reference/drugs"), []);
   const items = useMemo(() => {
     const rows = Array.isArray(catalog.data)
       ? catalog.data

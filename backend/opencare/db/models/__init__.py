@@ -113,6 +113,7 @@ from opencare.db.models.pharmacy import (
 from opencare.db.models.radiology import (
     RadiologyExam,
     RadiologyReport,
+    RadiologyReportTemplate,
     RadiologyRequest,
     RadiologyStudy,
 )

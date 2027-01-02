@@ -289,3 +289,129 @@ async def test_permissions_split_request_work_report(
 
     await technician.aclose()
     await radiologist.aclose()
+
+
+async def test_templates_claim_previous_reports_and_mirror_guard(
+    admin_client: httpx.AsyncClient, app, user_factory
+) -> None:
+    exam_id = await create_exam(admin_client)
+    patient = await create_patient(admin_client)
+
+    # Primo esame completo e firmato: serve come referto precedente.
+    first = await create_request(admin_client, patient["id"], exam_id)
+    await admin_client.post(f"{API}/radiology/requests/{first['id']}/arrive", json={})
+    started_first = await admin_client.post(
+        f"{API}/radiology/requests/{first['id']}/start", json={}
+    )
+    await admin_client.post(
+        f"{API}/radiology/requests/{first['id']}/complete", json={"images_count": 5}
+    )
+    await admin_client.post(
+        f"{API}/radiology/studies/{started_first.json()['study_id']}/report",
+        json={
+            "findings": "Reperti del primo esame.",
+            "impression": "Conclusione del primo esame.",
+        },
+    )
+    signed = await admin_client.post(
+        f"{API}/radiology/studies/{started_first.json()['study_id']}/sign"
+    )
+    assert signed.status_code == 200, signed.text
+
+    # Secondo esame eseguito, in attesa di referto.
+    second = await create_request(admin_client, patient["id"], exam_id)
+    await admin_client.post(f"{API}/radiology/requests/{second['id']}/arrive", json={})
+    started = await admin_client.post(
+        f"{API}/radiology/requests/{second['id']}/start", json={}
+    )
+    assert started.status_code == 200, started.text
+    study_id = started.json()["study_id"]
+    await admin_client.post(
+        f"{API}/radiology/requests/{second['id']}/complete", json={"images_count": 4}
+    )
+
+    await user_factory("rad.uno", ["radiologist"])
+    await user_factory("rad.due", ["radiologist"])
+    uno = make_client(app)
+    due = make_client(app)
+    assert (await login(uno, username="rad.uno", password=USER_PASSWORD)).status_code == 200
+    assert (await login(due, username="rad.due", password=USER_PASSWORD)).status_code == 200
+
+    # Gli elenchi di riferimento sono leggibili anche dal radiologo.
+    ref = await uno.get(f"{API}/reference/departments")
+    assert ref.status_code == 200, ref.text
+    assert (await uno.get(f"{API}/reference/drugs")).status_code == 200
+
+    # Modelli di referto: crea, elenca, modifica, elimina.
+    created = await uno.post(
+        f"{API}/radiology/report-templates",
+        json={
+            "name": "Modello TC di prova",
+            "modality": "CT",
+            "exam_id": exam_id,
+            "technique": "TC con contrasto.",
+            "findings": "Reperti tipici.",
+            "impression": "Conclusione tipica.",
+            "recommendation": "Controllo a 6 mesi.",
+        },
+    )
+    assert created.status_code == 201, created.text
+    template_id = created.json()["id"]
+    listed = await uno.get(f"{API}/radiology/report-templates", params={"modality": "CT"})
+    assert listed.status_code == 200, listed.text
+    assert any(row["id"] == template_id for row in listed.json())
+    patched = await uno.patch(
+        f"{API}/radiology/report-templates/{template_id}",
+        json={"impression": "Conclusione aggiornata."},
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["impression"] == "Conclusione aggiornata."
+
+    # Presa in carico: il secondo radiologo non può scrivere né rilasciare.
+    claimed = await uno.post(f"{API}/radiology/studies/{study_id}/claim")
+    assert claimed.status_code == 200, claimed.text
+    assert claimed.json()["assigned_radiologist_name"] == "Utente di Prova"
+    conflict = await due.post(f"{API}/radiology/studies/{study_id}/claim")
+    assert conflict.status_code == 409, conflict.text
+    assert conflict.json()["error"]["code"] == "radiology.study_claimed"
+    blocked = await due.post(
+        f"{API}/radiology/studies/{study_id}/report",
+        json={"findings": "Tentativo.", "impression": "Tentativo."},
+    )
+    assert blocked.status_code == 409, blocked.text
+    release_denied = await due.post(f"{API}/radiology/studies/{study_id}/release")
+    assert release_denied.status_code == 409, release_denied.text
+
+    # Referto precedente del paziente disponibile per la copia.
+    previous = await uno.get(
+        f"{API}/radiology/requests/{second['id']}/previous-reports"
+    )
+    assert previous.status_code == 200, previous.text
+    rows = previous.json()
+    assert len(rows) == 1
+    assert rows[0]["findings"] == "Reperti del primo esame."
+
+    released = await uno.post(f"{API}/radiology/studies/{study_id}/release")
+    assert released.status_code == 200, released.text
+    assert released.json()["assigned_radiologist_id"] is None
+
+    # Il referto copiato in "Referti" non si modifica da lì.
+    reports = await admin_client.get(
+        f"{API}/reports", params={"patient_id": patient["id"], "kind": "RADIOLOGY"}
+    )
+    assert reports.status_code == 200, reports.text
+    mirror_id = reports.json()["items"][0]["id"]
+    detail = await admin_client.get(f"{API}/reports/{mirror_id}")
+    assert detail.json()["report"]["source_type"] == "radiology_report"
+    mirror_blocked = await admin_client.post(
+        f"{API}/reports/{mirror_id}/versions/1/addendum",
+        json={"reason": "Modifica non consentita.", "plain_text": "Testo di prova."},
+    )
+    assert mirror_blocked.status_code == 409, mirror_blocked.text
+    assert mirror_blocked.json()["error"]["code"] == "report.mirrored_source"
+
+    deleted = await uno.delete(f"{API}/radiology/report-templates/{template_id}")
+    assert deleted.status_code == 204, deleted.text
+
+    await uno.aclose()
+    await due.aclose()

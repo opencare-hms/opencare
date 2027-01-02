@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import ActionDialog from "../components/ActionDialog.jsx";
 import DataTable from "../components/DataTable.jsx";
@@ -33,6 +33,13 @@ function ReportDetail({ reportId, onClose, onChanged }) {
   const report = data?.report;
   const version = data?.current_version;
   const status = version?.status ?? report?.status;
+  const mirrored = Boolean(report?.source_type);
+  const sourceLink =
+    report?.source_type === "radiology_report"
+      ? { to: "/radiologia", label: "Apri Radiologia" }
+      : report?.source_type === "er_closure"
+        ? { to: "/pronto-soccorso", label: "Apri Pronto soccorso" }
+        : null;
 
   useEffect(() => {
     setExtras({
@@ -96,23 +103,28 @@ function ReportDetail({ reportId, onClose, onChanged }) {
               Scarica PDF
             </Button>
           ) : null}
-          {version && ["DRAFT"].includes(status) ? (
+          {mirrored && sourceLink ? (
+            <Link to={sourceLink.to} className="btn btn-secondary">
+              {sourceLink.label}
+            </Link>
+          ) : null}
+          {!mirrored && version && ["DRAFT"].includes(status) ? (
             <Button variant="secondary" onClick={() => run(`/reports/${reportId}/versions/${version.version_no}/submit`, {})}>
               Invia in validazione
             </Button>
           ) : null}
-          {version && ["IN_VALIDATION", "DRAFT"].includes(status) ? (
+          {!mirrored && version && ["IN_VALIDATION", "DRAFT"].includes(status) ? (
             <Button variant="secondary" onClick={() => run(`/reports/${reportId}/versions/${version.version_no}/validate`, {})}>
               Valida
             </Button>
           ) : null}
-          {version && status !== "SIGNED" && status !== "CANCELLED" ? (
+          {!mirrored && version && status !== "SIGNED" && status !== "CANCELLED" ? (
             <Button onClick={() => setSignOpen(true)}>Firma</Button>
           ) : null}
-          {version && status === "SIGNED" ? (
+          {!mirrored && version && status === "SIGNED" ? (
             <Button variant="secondary" onClick={() => setAddendumOpen(true)}>Addendum</Button>
           ) : null}
-          {version && status !== "CANCELLED" ? (
+          {!mirrored && version && status !== "CANCELLED" ? (
             <Button variant="secondary" onClick={() => setCancelOpen(true)}>Annulla</Button>
           ) : null}
         </div>
@@ -120,6 +132,14 @@ function ReportDetail({ reportId, onClose, onChanged }) {
     >
       {loading ? <LoadingBlock /> : error ? <ErrorAlert error={error} /> : (
         <div className="space-y-4">
+          {mirrored ? (
+            <Alert tone="info">
+              Questo referto arriva da {" "}
+              {report?.source_type === "radiology_report" ? "Radiologia" : "Pronto soccorso"}.
+              Firma, addendum e annullamento si fanno dalla scheda di origine: qui è
+              consultabile in sola lettura.
+            </Alert>
+          ) : null}
           <dl className="grid gap-3 sm:grid-cols-3">
             <div><dt className="text-[11px] uppercase text-slate-500">Diagnosi</dt><dd className="text-sm">{version?.diagnosis ?? "—"}</dd></div>
             <div><dt className="text-[11px] uppercase text-slate-500">ICD-10</dt><dd className="text-sm">{version?.icd10_code ?? "—"}</dd></div>
@@ -137,9 +157,9 @@ function ReportDetail({ reportId, onClose, onChanged }) {
           <ReportExtras
             value={extras}
             onChange={setExtras}
-            disabled={status !== "DRAFT"}
+            disabled={status !== "DRAFT" || mirrored}
           />
-          {status === "DRAFT" ? (
+          {status === "DRAFT" && !mirrored ? (
             <div className="flex justify-end">
               <Button onClick={saveExtras} disabled={savingExtras}>
                 {savingExtras ? "Salvataggio…" : "Salva appuntamenti e farmaci"}
@@ -238,11 +258,27 @@ function ReportDetail({ reportId, onClose, onChanged }) {
 }
 
 export default function ReportsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [status, setStatus] = useState("");
   const [kind, setKind] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [patient, setPatient] = useState(null);
   const [openId, setOpenId] = useState(null);
+
+  // Apertura diretta dalla cartella paziente: /referti?open=<id>.
+  const requestedOpen = searchParams.get("open");
+  useEffect(() => {
+    if (requestedOpen) setOpenId(requestedOpen);
+  }, [requestedOpen]);
+
+  function closeDetail() {
+    setOpenId(null);
+    if (requestedOpen) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("open");
+      setSearchParams(next, { replace: true });
+    }
+  }
   const [createExtras, setCreateExtras] = useState({ appointments: [], drugs: [] });
 
   const reports = useList("/reports", { params: { status, kind }, limit: 40 });
@@ -336,7 +372,7 @@ export default function ReportsPage() {
       {openId ? (
         <ReportDetail
           reportId={openId}
-          onClose={() => setOpenId(null)}
+          onClose={closeDetail}
           onChanged={reports.reload}
         />
       ) : null}

@@ -41,6 +41,8 @@ const GROUPS = [
       { to: "/radiologia", label: "Radiologia", icon: IconScan },
       { to: "/farmacia", label: "Farmacia", icon: IconPill },
       { to: "/materno-infantile", label: "Materno-infantile", icon: IconBaby },
+      { to: "/sala-operatoria", label: "Blocco operatorio", icon: IconBed },
+      { to: "/screening", label: "Screening oncologici", icon: IconSearch },
     ],
   },
   {

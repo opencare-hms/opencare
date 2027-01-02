@@ -23,8 +23,10 @@ import PharmacyPage from "./pages/PharmacyPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
 import RadiologyPage from "./pages/RadiologyPage.jsx";
 import ReportsPage from "./pages/ReportsPage.jsx";
+import ScreeningPage from "./pages/ScreeningPage.jsx";
 import StatisticsPage from "./pages/StatisticsPage.jsx";
 import StructuresPage from "./pages/StructuresPage.jsx";
+import SurgeryPage from "./pages/SurgeryPage.jsx";
 import WherePage from "./pages/WherePage.jsx";
 
 function RequireAuth({ children }) {
@@ -69,6 +71,8 @@ export default function App() {
         <Route path="radiologia" element={<RadiologyPage />} />
         <Route path="farmacia" element={<PharmacyPage />} />
         <Route path="materno-infantile" element={<MaternalPage />} />
+        <Route path="screening" element={<ScreeningPage />} />
+        <Route path="sala-operatoria" element={<SurgeryPage />} />
         <Route path="referti" element={<ReportsPage />} />
         <Route path="documenti" element={<DocumentsPage />} />
         <Route path="burocrazia" element={<BureaucracyPage />} />

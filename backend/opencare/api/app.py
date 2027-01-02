@@ -35,8 +35,10 @@ from opencare.api.routers import (
     radiology,
     reference,
     reports,
+    screening,
     stats,
     status,
+    surgery,
 )
 from opencare.core.config import Settings, get_settings
 from opencare.core.crypto import Encryptor, KeyRing, configure_crypto
@@ -114,6 +116,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(pharmacy.router, prefix=prefix)
     app.include_router(maternal.router, prefix=prefix)
     app.include_router(maternal.vaccination_router, prefix=prefix)
+    app.include_router(screening.router, prefix=prefix)
+    app.include_router(surgery.router, prefix=prefix)
     app.include_router(billing.router, prefix=prefix)
     app.include_router(billing.catalog_router, prefix=prefix)
     app.include_router(stats.router, prefix=prefix)

@@ -27,9 +27,11 @@ from opencare.services.patients import PatientService
 from opencare.services.pharmacy import PharmacyService
 from opencare.services.radiology import RadiologyService
 from opencare.services.reports import ReportService
+from opencare.services.screening import ScreeningService
 from opencare.services.stats import StatsService
 from opencare.services.status import StatusService
 from opencare.services.structures import StructureService
+from opencare.services.surgery import SurgeryService
 from opencare.services.users import UserAdminService
 
 _bearer = HTTPBearer(
@@ -141,6 +143,20 @@ def get_maternal_service(
     settings: Settings = Depends(get_app_settings),
 ) -> MaternalService:
     return MaternalService(session, settings)
+
+
+def get_screening_service(
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_app_settings),
+) -> ScreeningService:
+    return ScreeningService(session, settings)
+
+
+def get_surgery_service(
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_app_settings),
+) -> SurgeryService:
+    return SurgeryService(session, settings)
 
 
 def get_opd_service(

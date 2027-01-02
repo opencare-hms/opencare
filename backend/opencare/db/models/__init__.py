@@ -125,6 +125,11 @@ from opencare.db.models.reports import (
     ReportTemplate,
     ReportVersion,
 )
+from opencare.db.models.screening import (
+    ScreeningExclusion,
+    ScreeningInvitation,
+    ScreeningProgram,
+)
 from opencare.db.models.security import (
     BreakGlassGrant,
     Permission,
@@ -135,6 +140,7 @@ from opencare.db.models.security import (
     user_departments,
     user_roles,
 )
+from opencare.db.models.surgery import OperatingSession, SurgicalProcedure
 
 __all__ = [
     "Admission",
@@ -232,6 +238,7 @@ __all__ = [
     "ProtocolEntry",
     "RadiologyExam",
     "RadiologyReport",
+    "RadiologyReportTemplate",
     "RadiologyRequest",
     "RadiologyStudy",
     "Report",
@@ -242,6 +249,11 @@ __all__ = [
     "ReportVersion",
     "RetentionRule",
     "Role",
+    "ScreeningExclusion",
+    "ScreeningInvitation",
+    "ScreeningProgram",
+    "SurgicalProcedure",
+    "OperatingSession",
     "SequenceCounter",
     "Room",
     "User",

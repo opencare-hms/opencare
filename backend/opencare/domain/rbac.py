@@ -113,8 +113,13 @@ PERMISSION_CODES: tuple[str, ...] = (
     "report.version.submit",
     "report.version.validate",
     "retention.execute",
+    "screening.manage",
+    "screening.read",
     "security.btg.request",
     "stats.read",
+    "surgery.plan",
+    "surgery.read",
+    "surgery.record",
     "vaccination.manage",
     "vaccination.read",
 )
@@ -182,8 +187,10 @@ _MEDICAL_DIRECTOR = (
     "report.version.sign",
     "report.version.validate",
     "radiology.read",
+    "screening.read",
     "security.btg.request",
     "stats.read",
+    "surgery.read",
     "vaccination.read",
 )
 
@@ -264,8 +271,11 @@ _WARD_DOCTOR = (
     "report.version.edit",
     "report.version.sign",
     "report.version.submit",
+    "screening.read",
     "security.btg.request",
     "stats.read",
+    "surgery.read",
+    "surgery.record",
 )
 
 _WARD_NURSE = (
@@ -281,6 +291,8 @@ _WARD_NURSE = (
     "patient.read",
     "radiology.read",
     "security.btg.request",
+    "surgery.read",
+    "surgery.record",
 )
 
 _OUTPATIENT_DOCTOR = (
@@ -365,8 +377,12 @@ _ADMIN_STAFF = (
     "patient.read",
     "patient.update",
     "protocol.read",
+    "screening.manage",
+    "screening.read",
     "security.btg.request",
     "stats.read",
+    "surgery.plan",
+    "surgery.read",
 )
 
 _CASHIER = (
@@ -398,6 +414,7 @@ _MIDWIFE = (
     "report.read",
     "report.version.edit",
     "report.version.sign",
+    "screening.read",
     "security.btg.request",
     "vaccination.read",
 )

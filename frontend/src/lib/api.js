@@ -176,6 +176,9 @@ const MESSAGES = {
   "adt.room_not_found": "Stanza non trovata.",
   "adt.diagnosis_code_required": "Indicare il codice della diagnosi.",
   "adt.diagnosis_kind_invalid": "Tipo di diagnosi non valido.",
+  "procedure.category_invalid": "Categoria di prestazione non valida.",
+  "procedure.not_found": "Prestazione non trovata nel catalogo.",
+  "procedure.record_not_found": "Prestazione del ricovero non trovata.",
   "adt.intervention_name_required": "Indicare il nome dell'intervento.",
   "adt.intervention_outcome_invalid": "Esito dell'intervento non valido.",
   "adt.surgeon_not_found":

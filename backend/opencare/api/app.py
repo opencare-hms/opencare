@@ -32,6 +32,7 @@ from opencare.api.routers import (
     opd,
     patients,
     pharmacy,
+    procedures,
     radiology,
     reference,
     reports,
@@ -118,6 +119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(maternal.vaccination_router, prefix=prefix)
     app.include_router(screening.router, prefix=prefix)
     app.include_router(surgery.router, prefix=prefix)
+    app.include_router(procedures.router, prefix=prefix)
     app.include_router(billing.router, prefix=prefix)
     app.include_router(billing.catalog_router, prefix=prefix)
     app.include_router(stats.router, prefix=prefix)

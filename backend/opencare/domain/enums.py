@@ -280,6 +280,18 @@ SURGERY_PROCEDURE_STATUSES: Final = ("PLANNED", "IN_PROGRESS", "COMPLETED", "CAN
 SURGERY_URGENCIES: Final = ("ELECTIVE", "URGENT", "EMERGENCY")
 SURGERY_ANESTHESIA_TYPES: Final = ("NONE", "LOCAL", "SEDATION", "SPINAL", "GENERAL", "OTHER")
 
+# --- Prestazioni sanitarie (Fase 16) --------------------------------------
+PROCEDURE_CATEGORIES: Final = (
+    "VISIT",
+    "DIAGNOSTIC",
+    "LAB",
+    "SURGERY",
+    "THERAPY",
+    "REHABILITATION",
+    "NURSING",
+    "OTHER",
+)
+
 # Scopi della numerazione progressiva (``sequence_counters.scope``).
 SEQUENCE_SCOPES: Final = (
     "CHART",

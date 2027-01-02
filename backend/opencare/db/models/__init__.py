@@ -110,6 +110,7 @@ from opencare.db.models.pharmacy import (
     StockThreshold,
     Supplier,
 )
+from opencare.db.models.procedures import AdmissionProcedure, HealthcareProcedure
 from opencare.db.models.radiology import (
     RadiologyExam,
     RadiologyReport,
@@ -144,6 +145,8 @@ from opencare.db.models.surgery import OperatingSession, SurgicalProcedure
 
 __all__ = [
     "Admission",
+    "AdmissionProcedure",
+    "HealthcareProcedure",
     "Appointment",
     "AppointmentSlot",
     "ArchiveItem",

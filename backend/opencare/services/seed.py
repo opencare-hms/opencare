@@ -26,6 +26,7 @@ from opencare.db.models import (
     DocumentTemplate,
     DocumentTemplateVersion,
     FastTrack,
+    HealthcareProcedure,
     Organization,
     Permission,
     RadiologyExam,
@@ -100,6 +101,7 @@ async def seed_core(
     await _seed_discharge_types(session)
     await _seed_triage_catalog(session, departments)
     await _seed_radiology_exams(session)
+    await _seed_healthcare_procedures(session)
     await _seed_report_templates(session)
     permissions_created = await _seed_permissions(session)
     roles_created = await _seed_roles(session)
@@ -275,6 +277,29 @@ async def _seed_radiology_exams(session: AsyncSession) -> None:
                 contrast_required=contrast,
                 duration_minutes=duration,
                 preparation_enc=preparation,
+                active=True,
+            )
+        )
+    await session.flush()
+
+
+async def _seed_healthcare_procedures(session: AsyncSession) -> None:
+    """Nomenclatore delle prestazioni: oltre 1000 voci, idempotente per codice."""
+    from opencare.services.procedure_catalog import PROCEDURE_CATALOG
+
+    existing = {
+        code
+        for code in (await session.scalars(select(HealthcareProcedure.code))).all()
+    }
+    for code, name, category, tariff in PROCEDURE_CATALOG:
+        if code in existing:
+            continue
+        session.add(
+            HealthcareProcedure(
+                code=code,
+                name=name,
+                category=category,
+                tariff=tariff,
                 active=True,
             )
         )

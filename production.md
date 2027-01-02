@@ -290,12 +290,15 @@ cd /opt/opencare
 sudo -u opencare git pull
 sudo -u opencare backend/.venv/bin/python -m pip install -e "backend"
 sudo -u opencare backend/.venv/bin/python -m opencare.cli init-db
+sudo -u opencare backend/.venv/bin/python -m opencare.cli seed --admin-username admin
 sudo -u opencare bash -c "cd /opt/opencare/frontend && npm ci && npm run build"
 sudo systemctl restart opencare-api
 curl -fsS http://127.0.0.1:8000/api/v1/health
 ```
 
 - `init-db` è idempotente: applica solo le migrazioni mancanti.
+- `seed` è idempotente: aggiunge i permessi nuovi e li assegna ai ruoli di
+  sistema (compreso `admin`). Non cambia la password dell'admin esistente.
 - Il riavvio dell'API costa pochi secondi; nginx continua a servire l'interfaccia
   e le richieste falliscono solo durante il riavvio.
 - Prima di aggiornare, fare un backup (§6) e leggere `CHANGELOG.md`.

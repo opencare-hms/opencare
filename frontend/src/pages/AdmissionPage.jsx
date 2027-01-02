@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import ActionDialog from "../components/ActionDialog.jsx";
+import AdmissionProceduresPanel from "../components/AdmissionProceduresPanel.jsx";
 import DataTable from "../components/DataTable.jsx";
 import Modal from "../components/Modal.jsx";
 import PageHeader, { StatCard } from "../components/PageHeader.jsx";
@@ -188,6 +189,7 @@ export default function AdmissionPage() {
           tabs={[
             { id: "clinica", label: "Clinica", count: (admission.diagnoses?.length ?? 0) + (admission.interventions?.length ?? 0) },
             { id: "radiologia", label: "Radiologia" },
+            { id: "prestazioni", label: "Prestazioni" },
             { id: "note", label: "Diario e note", count: notes.items.length || undefined },
             { id: "osservazioni", label: "Osservazioni", count: observations.items.length || undefined },
             { id: "consegne", label: "Consegne turno", count: handovers.items.length || undefined },
@@ -338,6 +340,10 @@ export default function AdmissionPage() {
           originLabel={`il ricovero in ${admission.department_name ?? "reparto"}`}
           description="Esami richiesti durante questo ricovero: stato, esecuzione e referto."
         />
+      ) : null}
+
+      {tab === "prestazioni" ? (
+        <AdmissionProceduresPanel admissionId={admissionId} />
       ) : null}
 
       {tab === "trasferimenti" ? (

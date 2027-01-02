@@ -25,6 +25,7 @@ from opencare.services.maternal import MaternalService
 from opencare.services.opd import OpdService
 from opencare.services.patients import PatientService
 from opencare.services.pharmacy import PharmacyService
+from opencare.services.procedures import ProcedureService
 from opencare.services.radiology import RadiologyService
 from opencare.services.reports import ReportService
 from opencare.services.screening import ScreeningService
@@ -101,6 +102,13 @@ def get_adt_service(
     settings: Settings = Depends(get_app_settings),
 ) -> AdtService:
     return AdtService(session, settings)
+
+
+def get_procedure_service(
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_app_settings),
+) -> ProcedureService:
+    return ProcedureService(session, settings)
 
 
 def get_er_service(

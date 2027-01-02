@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>OpenCare - Accesso VPN</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { min-height: 100%; margin: 0; }
+        body {
+            display: flex; align-items: center; justify-content: center;
+            background: #f1f5f9; color: #0f172a;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            padding: 1.5rem;
+        }
+        main {
+            width: 100%; max-width: 30rem; padding: 2rem;
+            background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, .08);
+        }
+        .brand { display: flex; align-items: center; gap: .6rem; margin-bottom: 1.25rem; }
+        .brand-mark {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 2.25rem; height: 2.25rem; border-radius: .6rem;
+            background: #0d9488; color: #fff; font-weight: 700;
+        }
+        .brand strong { display: block; font-size: 1.05rem; line-height: 1.2; }
+        .brand span { font-size: .75rem; color: #64748b; }
+        h1 { margin: 0 0 .5rem; font-size: 1.25rem; }
+        p { margin: 0 0 .85rem; line-height: 1.5; }
+        ol { margin: 0 0 .85rem; padding-left: 1.25rem; line-height: 1.6; }
+        label { display: block; margin-bottom: .85rem; font-size: .875rem; font-weight: 600; }
+        input {
+            display: block; width: 100%; margin-top: .3rem; padding: .55rem .7rem;
+            font: inherit; font-weight: 400; color: #0f172a;
+            border: 1px solid #cbd5e1; border-radius: .5rem; background: #fff;
+        }
+        input:focus { outline: 2px solid #0d9488; outline-offset: 1px; border-color: #0d9488; }
+        button {
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: .6rem 1rem; font: inherit; font-weight: 600;
+            color: #fff; background: #0d9488; border: 0; border-radius: .5rem;
+            cursor: pointer;
+        }
+        button:hover { background: #0f766e; }
+        button:disabled { opacity: .6; cursor: default; }
+        button.secondary { color: #334155; background: #e2e8f0; }
+        button.secondary:hover { background: #cbd5e1; }
+        .full { width: 100%; }
+        .actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .qr {
+            display: flex; justify-content: center; margin: 0 auto 1rem;
+            padding: .75rem; max-width: 17rem;
+            background: #fff; border: 1px solid #e2e8f0; border-radius: .75rem;
+        }
+        .qr svg { width: 100%; height: auto; display: block; }
+        .alert {
+            margin-bottom: .85rem; padding: .65rem .8rem; border-radius: .5rem;
+            background: #fef2f2; color: #991b1b; border: 1px solid #fecaca;
+            font-size: .875rem; line-height: 1.45;
+        }
+        .nota { font-size: .8rem; color: #475569; }
+        code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85em; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+<main>
+    <div class="brand">
+        <span class="brand-mark" aria-hidden="true">+</span>
+        <div>
+            <strong>OpenCare</strong>
+            <span>Accesso VPN WireGuard</span>
+        </div>
+    </div>
+
+    <section id="login-view">
+        <h1>Scarica la configurazione VPN</h1>
+        <p>Inserisci il tuo nome utente e la password di OpenCare. Vedrai il codice QR e potrai scaricare il file <code>.conf</code> del tuo dispositivo.</p>
+        <div id="login-error" class="alert" role="alert" hidden></div>
+        <form id="login-form" novalidate>
+            <label for="username">Nome utente
+                <input id="username" name="username" autocomplete="username" autocapitalize="none" required maxlength="64">
+            </label>
+            <label for="password">Password
+                <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+            </label>
+            <button id="login-button" class="full" type="submit">Accedi</button>
+        </form>
+    </section>
+
+    <section id="config-view" hidden>
+        <div id="config-error" class="alert" role="alert" hidden></div>
+
+        <div id="missing-content" hidden>
+            <h1>Dispositivo non trovato</h1>
+            <p>Non c'è un dispositivo VPN con il nome <strong id="missing-name"></strong>.</p>
+            <p>Chiedi all'amministratore di crearlo sulla VM con il comando <code>sudo ./deploy/wg-add-client.sh &lt;nome utente&gt;</code>. Usa lo stesso nome del tuo utente OpenCare.</p>
+            <button id="logout-missing" class="secondary full" type="button">Esci</button>
+        </div>
+
+        <div id="config-content" hidden>
+            <h1>Dispositivo <span id="device-name"></span></h1>
+            <p>Inquadra il codice QR dall'app WireGuard sul telefono o tablet, oppure scarica il file e importalo sul computer.</p>
+            <div id="qr-box" class="qr"></div>
+            <div class="actions">
+                <button id="download-button" type="button">Scarica file .conf</button>
+                <button id="logout-button" class="secondary" type="button">Esci</button>
+            </div>
+            <ol>
+                <li>Installa l'app <strong>WireGuard</strong> (Windows, Android, iOS).</li>
+                <li>Su telefono o tablet scegli <em>Crea da codice QR</em> e inquadra il codice. Su computer importa il file <code>.conf</code>.</li>
+                <li>Attiva il tunnel: l'interruttore diventa verde e compare «Connesso».</li>
+                <li>Apri <code id="site-url"></code> e accedi con nome utente e password.</li>
+            </ol>
+            <p class="nota">Il file contiene una chiave privata: non condividerlo e non inviarlo per posta. Se lo perdi, chiedi all'amministratore un nuovo dispositivo.</p>
+        </div>
+    </section>
+</main>
+
+<script>
+(function () {
+    "use strict";
+
+    var API = "/api/v1/vpn";
+    var TOKEN_KEY = "opencare_vpn_token";
+    var USER_KEY = "opencare_vpn_user";
+
+    var loginView = document.getElementById("login-view");
+    var configView = document.getElementById("config-view");
+    var loginForm = document.getElementById("login-form");
+    var loginError = document.getElementById("login-error");
+    var loginButton = document.getElementById("login-button");
+    var usernameInput = document.getElementById("username");
+    var passwordInput = document.getElementById("password");
+    var configError = document.getElementById("config-error");
+    var configContent = document.getElementById("config-content");
+    var missingContent = document.getElementById("missing-content");
+    var missingName = document.getElementById("missing-name");
+    var deviceName = document.getElementById("device-name");
+    var qrBox = document.getElementById("qr-box");
+    var siteUrl = document.getElementById("site-url");
+
+    var current = { config: "", filename: "" };
+
+    var MESSAGES = {
+        "auth.invalid_credentials": "Nome utente o password non corretti.",
+        "auth.account_disabled": "Account disattivato. Contatta l'amministratore.",
+        "auth.account_locked": "Troppi tentativi errati: l'account è bloccato per qualche minuto.",
+        "auth.origin_forbidden": "Apri questa pagina con l'indirizzo HTTPS corretto (https://...) e riprova.",
+        "auth.structure_unknown": "Struttura non trovata. Contatta l'amministratore.",
+        "vpn.device_not_found": "Nessun dispositivo VPN associato a questo utente.",
+        "vpn.device_config_invalid": "Il file del dispositivo non è valido. Contatta l'amministratore.",
+        "request.invalid": "Controlla i dati inseriti e riprova."
+    };
+
+    function messageFor(code, fallback) {
+        return MESSAGES[code] || fallback || "Operazione non riuscita. Riprova o contatta l'amministratore.";
+    }
+
+    function show(el, visible) {
+        if (visible) {
+            el.removeAttribute("hidden");
+        } else {
+            el.setAttribute("hidden", "");
+        }
+    }
+
+    function showLogin(message) {
+        show(configView, false);
+        show(loginView, true);
+        passwordInput.value = "";
+        if (message) {
+            loginError.textContent = message;
+            show(loginError, true);
+        } else {
+            show(loginError, false);
+        }
+        usernameInput.focus();
+    }
+
+    function clearToken() {
+        try {
+            sessionStorage.removeItem(TOKEN_KEY);
+            sessionStorage.removeItem(USER_KEY);
+        } catch (err) {
+            /* sessionStorage non disponibile: niente da pulire */
+        }
+    }
+
+    function saveToken(token, username) {
+        try {
+            sessionStorage.setItem(TOKEN_KEY, token);
+            sessionStorage.setItem(USER_KEY, username);
+        } catch (err) {
+            /* la sessione vale solo per questa pagina */
+        }
+    }
+
+    function readToken() {
+        try {
+            return sessionStorage.getItem(TOKEN_KEY);
+        } catch (err) {
+            return null;
+        }
+    }
+
+    async function readError(response) {
+        try {
+            var body = await response.json();
+            return (body && body.error && body.error.code) || "";
+        } catch (err) {
+            return "";
+        }
+    }
+
+    function showMissing(username) {
+        show(configContent, false);
+        show(configError, false);
+        missingName.textContent = username || "questo utente";
+        show(missingContent, true);
+        show(configView, true);
+        show(loginView, false);
+    }
+
+    async function loadConfig() {
+        var token = readToken();
+        if (!token) {
+            showLogin();
+            return;
+        }
+        show(configView, true);
+        show(loginView, false);
+        show(configError, false);
+        show(configContent, false);
+        show(missingContent, false);
+
+        var response;
+        try {
+            response = await fetch(API + "/config", {
+                headers: { "Authorization": "Bearer " + token },
+                cache: "no-store"
+            });
+        } catch (err) {
+            configError.textContent = "Server non raggiungibile. Controlla la connessione e riprova.";
+            show(configError, true);
+            return;
+        }
+
+        if (response.status === 401) {
+            clearToken();
+            showLogin("Sessione scaduta. Accedi di nuovo.");
+            return;
+        }
+        if (!response.ok) {
+            var code = await readError(response);
+            if (code === "vpn.device_not_found") {
+                var storedUser = "";
+                try { storedUser = sessionStorage.getItem(USER_KEY) || ""; } catch (err) { /* ignora */ }
+                showMissing(storedUser || usernameInput.value.trim());
+                return;
+            }
+            configError.textContent = messageFor(code, "Non riesco a leggere la configurazione del dispositivo.");
+            show(configError, true);
+            return;
+        }
+
+        var data = await response.json();
+        current.config = data.config;
+        current.filename = data.filename;
+        deviceName.textContent = data.device;
+        qrBox.innerHTML = data.qr_svg;
+        siteUrl.textContent = window.location.origin;
+        show(configContent, true);
+    }
+
+    loginForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        var username = usernameInput.value.trim();
+        var password = passwordInput.value;
+        if (!username || !password) {
+            loginError.textContent = "Inserisci nome utente e password.";
+            show(loginError, true);
+            return;
+        }
+        show(loginError, false);
+        loginButton.disabled = true;
+        loginButton.textContent = "Accesso in corso…";
+        try {
+            var response = await fetch(API + "/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username: username, password: password })
+            });
+            if (!response.ok) {
+                var code = await readError(response);
+                loginError.textContent = messageFor(code, "Accesso non riuscito.");
+                show(loginError, true);
+                return;
+            }
+            var data = await response.json();
+            saveToken(data.access_token, data.username);
+            passwordInput.value = "";
+            await loadConfig();
+        } catch (err) {
+            loginError.textContent = "Server non raggiungibile. Controlla la connessione e riprova.";
+            show(loginError, true);
+        } finally {
+            loginButton.disabled = false;
+            loginButton.textContent = "Accedi";
+        }
+    });
+
+    function doLogout() {
+        clearToken();
+        showLogin("Sei uscito. Per scaricare di nuovo la configurazione accedi.");
+    }
+
+    document.getElementById("logout-button").addEventListener("click", doLogout);
+    document.getElementById("logout-missing").addEventListener("click", doLogout);
+
+    document.getElementById("download-button").addEventListener("click", function () {
+        if (!current.config) {
+            return;
+        }
+        var blob = new Blob([current.config], { type: "text/plain;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = current.filename || "opencare.conf";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    });
+
+    if (readToken()) {
+        loadConfig();
+    } else {
+        showLogin();
+    }
+})();
+</script>
+</body>
+</html>

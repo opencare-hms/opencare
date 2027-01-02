@@ -76,9 +76,20 @@ show_qr() {
     fi
 }
 
+# Copia il .conf in una cartella leggibile dal servizio opencare: la usa il
+# portale /vpn per mostrare QR e file all'utente con lo stesso nome.
+publish_conf() {
+    if id -u opencare >/dev/null 2>&1; then
+        local dir="$APP_DIR/data/vpn-clients"
+        install -d -m 750 -o root -g opencare "$dir"
+        install -m 640 -o root -g opencare "$CONF" "$dir/$NAME.conf"
+    fi
+}
+
 if [ -f "$CONF" ]; then
     echo "Il dispositivo \"$NAME\" esiste già."
     echo "File: $CONF"
+    publish_conf
     show_qr
     exit 0
 fi
@@ -128,7 +139,10 @@ if systemctl is-active --quiet wg-quick@wg0; then
     wg syncconf wg0 <(wg-quick strip wg0)
 fi
 
+publish_conf
+
 echo "Dispositivo \"$NAME\" aggiunto alla VPN ($CLIENT_IP)."
+echo "Il file è disponibile anche nel portale /vpn per l'utente \"$NAME\"."
 echo "File: $CONF"
 echo "Su Windows: copia il file e importalo nell'app WireGuard."
 echo "Su tablet: nell'app WireGuard scegli \"Crea da codice QR\" e inquadra questo:"

@@ -75,6 +75,11 @@ class Settings(BaseSettings):
     orthanc_password: SecretStr = SecretStr("")
     orthanc_timeout_seconds: int = 8
 
+    # --- portale VPN (pagina pubblica /vpn) ------------------------------
+    # Cartella dei file .conf dei dispositivi WireGuard pubblicati per il
+    # portale: deploy/wg-add-client.sh copia qui <nome utente>.conf.
+    vpn_client_dir: str = "/opt/opencare/data/vpn-clients"
+
     # --- struttura -------------------------------------------------------
     organization_name: str = "Ospedale Umberto I di Siracusa"
     organization_legal_name: str = "Azienda Sanitaria Provinciale di Siracusa"

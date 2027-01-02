@@ -46,7 +46,10 @@ Percorsi fissi usati da unit e script:
 
 OpenCare risponde **solo dall'interno della VPN WireGuard** (rete
 `10.66.66.0/24`). Da internet nginx serve soltanto il percorso di rinnovo del
-certificato Let's Encrypt.
+certificato Let's Encrypt e il **portale VPN** `/vpn` (pagina statica più le API
+`/api/v1/vpn/login` e `/api/v1/vpn/config`, che richiedono nome utente e
+password di OpenCare). Il portale mostra a ogni utente il QR e il file `.conf`
+del proprio dispositivo, con lo stesso nome del suo utente OpenCare.
 
 **Porte da aprire nella Security List (ingress):**
 
@@ -54,11 +57,11 @@ certificato Let's Encrypt.
 |---|---|---|---|
 | TCP | 22 | solo il tuo IP | SSH e amministrazione |
 | TCP | 80 | `0.0.0.0/0` | rinnovo del certificato Let's Encrypt |
+| TCP | 443 | `0.0.0.0/0` | portale VPN `/vpn` (HTTPS) |
 | UDP | 51820 | `0.0.0.0/0` | tunnel WireGuard |
 
-La porta 443 TCP **non serve** nella Security List: il traffico HTTPS viaggia
-dentro il tunnel. L'egress resta aperto (serve per DuckDNS, Let's Encrypt,
-pacchetti e aggiornamenti).
+L'egress resta aperto (serve per DuckDNS, Let's Encrypt, pacchetti e
+aggiornamenti).
 
 1. **Firewall della VM**: le immagini Oracle hanno regole `iptables` con `REJECT`
    finale. `install.sh` inserisce 80/443 TCP e 51820 UDP in cima alla catena
@@ -68,7 +71,8 @@ pacchetti e aggiornamenti).
    `/etc/wireguard/wg0.conf` (server `10.66.66.1`, MASQUERADE verso l'interfaccia
    della VM) e attiva `wg-quick@wg0`. I dispositivi si aggiungono con
    `sudo ./deploy/wg-add-client.sh NOME`, che stampa file e QR per l'app
-   WireGuard (Windows, Android, iOS). I dispositivi nascono con il **tunnel
+   WireGuard (Windows, Android, iOS) e pubblica il file anche nel portale
+   `/vpn` per l'utente con lo stesso nome. I dispositivi nascono con il **tunnel
    diviso**: `AllowedIPs = 10.66.66.0/24, <IP pubblico del server>/32`, quindi
    nella VPN passa solo il traffico di OpenCare e il resto di Internet resta
    diretto. Per mandare tutto nella VPN basta cambiare quella riga in
@@ -131,9 +135,10 @@ Lo script esegue, in ordine:
 6. compila il frontend (`npm ci && npm run build`);
 7. installa e avvia `opencare-api.service`;
 8. apre 80/443 TCP e 51820 UDP nel firewall della VM, crea la VPN WireGuard
-   (`wg0`, server `10.66.66.1`) e aggiunge il primo dispositivo;
+   (`wg0`, server `10.66.66.1`), aggiunge il primo dispositivo e pubblica i
+   `.conf` in `/opt/opencare/data/vpn-clients` per il portale `/vpn`;
 9. installa il sito nginx con accesso consentito solo da `10.66.66.0/24`
-   (eccezione: il percorso ACME per il rinnovo);
+   (eccezioni: percorso ACME per il rinnovo e portale `/vpn` con le sue API);
 10. ottiene il certificato con `certbot certonly --webroot` e aggiunge il blocco
     HTTPS;
 11. verifica `GET /api/v1/health` sull'API locale.
@@ -141,7 +146,9 @@ Lo script esegue, in ordine:
 Al termine: attivare il tunnel WireGuard sul dispositivo, aprire
 `https://<dominio>`, codice struttura `SETUP01`, utente `admin`, password
 temporanea stampata dallo script, e cambiarla subito (il primo accesso la
-impone). Senza tunnel il sito non risponde.
+impone). Senza tunnel il sito non risponde. Per scaricare la configurazione su
+un altro dispositivo si può usare `https://<dominio>/vpn` da qualsiasi browser
+(anche senza VPN) con nome utente e password di OpenCare.
 
 ### 3.0 Let's Encrypt passo passo (se l'installazione è già su HTTP)
 
@@ -201,6 +208,7 @@ certificato, attiva il redirect e aggiorna l'origine ammessa.
 | `OPENCARE_ORGANIZATION_NAME` / `_LEGAL_NAME` | intestazione struttura | mostrati in interfaccia |
 | `OPENCARE_ORTHANC_URL` | `http://127.0.0.1:8042` | vuoto = scheda Orthanc disattivata |
 | `OPENCARE_ORTHANC_USERNAME` / `_PASSWORD` | credenziali di `/etc/orthanc/credentials.json` | usate dal backend, mai dal browser |
+| `OPENCARE_VPN_CLIENT_DIR` | `/opt/opencare/data/vpn-clients` | cartella dei `.conf` serviti dal portale `/vpn` (default corretto) |
 
 Dopo ogni modifica al `.env`: `sudo systemctl restart opencare-api`.
 
@@ -301,6 +309,11 @@ curl -fsS http://127.0.0.1:8000/api/v1/health
   sistema (compreso `admin`). Non cambia la password dell'admin esistente.
 - Il riavvio dell'API costa pochi secondi; nginx continua a servire l'interfaccia
   e le richieste falliscono solo durante il riavvio.
+- Dopo l'aggiornamento che introduce il portale `/vpn`, rilancia anche
+  `sudo ./deploy/install.sh` (è ripetibile: risponde con gli stessi valori)
+  per riscrivere la configurazione nginx con le sezioni pubbliche e pubblicare
+  i file dei dispositivi in `data/vpn-clients`. Apri TCP 443 nella Security
+  List se non è già aperta.
 - Prima di aggiornare, fare un backup (§6) e leggere `CHANGELOG.md`.
 
 ## 8. Sicurezza

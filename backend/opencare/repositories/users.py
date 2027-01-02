@@ -33,6 +33,16 @@ class UserRepository:
             )
         )
 
+    async def find_by_username(self, username: str) -> list[User]:
+        """Utenti con quel nome in tutte le strutture (al massimo due)."""
+        return list(
+            (
+                await self.session.scalars(
+                    select(User).where(User.username == username).limit(2)
+                )
+            ).all()
+        )
+
     async def add(self, user: User) -> User:
         self.session.add(user)
         await self.session.flush()

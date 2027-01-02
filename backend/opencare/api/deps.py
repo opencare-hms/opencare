@@ -34,6 +34,7 @@ from opencare.services.status import StatusService
 from opencare.services.structures import StructureService
 from opencare.services.surgery import SurgeryService
 from opencare.services.users import UserAdminService
+from opencare.services.vpn import VpnService
 from opencare.services.ward import WardService
 
 _bearer = HTTPBearer(
@@ -110,6 +111,13 @@ def get_ward_service(
     settings: Settings = Depends(get_app_settings),
 ) -> WardService:
     return WardService(session, settings)
+
+
+def get_vpn_service(
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_app_settings),
+) -> VpnService:
+    return VpnService(session, settings)
 
 
 def get_procedure_service(

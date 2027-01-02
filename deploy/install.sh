@@ -376,6 +376,15 @@ if [ -n "$WG_DEVICE" ]; then
         || warn "dispositivo VPN non creato: esegui deploy/wg-add-client.sh"
 fi
 
+# Pubblica tutti i .conf dei dispositivi per il portale pubblico /vpn.
+install -d -m 750 -o root -g "$APP_USER" "$APP_DIR/data/vpn-clients"
+for conf in "$WG_DIR"/clients/*.conf; do
+    [ -f "$conf" ] || continue
+    install -m 640 -o root -g "$APP_USER" "$conf" \
+        "$APP_DIR/data/vpn-clients/$(basename "$conf")"
+done
+ok "configurazioni VPN pubblicate per il portale /vpn"
+
 # --- nginx ----------------------------------------------------------------
 say "Sito nginx (risponde solo dalla VPN)"
 ACME_WEBROOT=/var/www/opencare-acme
@@ -420,6 +429,9 @@ if [ -n "$GENERATED_PASSWORD" ]; then
     printf '   Password:   %s   (cambiala al primo accesso)\n' "$GENERATED_PASSWORD"
 else
     printf '   Password:   quella che hai scelto\n'
+fi
+if [ -n "$DOMAIN" ]; then
+    printf '   Portale VPN: https://%s/vpn   (scarica QR e file .conf con utente e password)\n' "$DOMAIN"
 fi
 printf '   VPN:        WireGuard UDP 51820, dispositivo "%s"\n' "$WG_DEVICE"
 printf '               file: /etc/wireguard/clients/%s.conf (QR mostrato sopra)\n' "$WG_DEVICE"

@@ -40,6 +40,7 @@ from opencare.api.routers import (
     stats,
     status,
     surgery,
+    vpn,
     ward,
 )
 from opencare.core.config import Settings, get_settings
@@ -122,6 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(surgery.router, prefix=prefix)
     app.include_router(procedures.router, prefix=prefix)
     app.include_router(ward.router, prefix=prefix)
+    app.include_router(vpn.router, prefix=prefix)
     app.include_router(billing.router, prefix=prefix)
     app.include_router(billing.catalog_router, prefix=prefix)
     app.include_router(stats.router, prefix=prefix)

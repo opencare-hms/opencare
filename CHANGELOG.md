@@ -8,7 +8,9 @@ Le voci sono in italiano, come il resto della documentazione di progetto.
 
 ## [Non rilasciato]
 
-Nessuna modifica.
+### Aggiunto
+
+- Portale VPN pubblico `/vpn`: login con nome utente e password di OpenCare (senza codice struttura e senza codice monouso), QR e download del file `.conf` del proprio dispositivo WireGuard (il dispositivo ha lo stesso nome dell'utente). Endpoint `POST /api/v1/vpn/login` e `GET /api/v1/vpn/config`; i file sono pubblicati in `data/vpn-clients` da `deploy/wg-add-client.sh` e `deploy/install.sh`; nginx espone solo `/vpn` e `/api/v1/vpn/` da internet. Per il portale serve aprire TCP 443 nella Security List.
 
 ## [0.2.0] - 2027-01-01
 

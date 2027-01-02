@@ -105,6 +105,35 @@ class SurgicalProcedure(Base, TimestampMixin):
     report_enc: Mapped[str | None] = mapped_column(
         EncryptedString(aad="surgical_procedures.report")
     )
+    # Cartella anestesiologica strutturata.
+    premedication_enc: Mapped[str | None] = mapped_column(
+        EncryptedString(aad="surgical_procedures.premedication")
+    )
+    induction_enc: Mapped[str | None] = mapped_column(
+        EncryptedString(aad="surgical_procedures.induction")
+    )
+    maintenance_enc: Mapped[str | None] = mapped_column(
+        EncryptedString(aad="surgical_procedures.maintenance")
+    )
+    emergence_enc: Mapped[str | None] = mapped_column(
+        EncryptedString(aad="surgical_procedures.emergence")
+    )
+    airway_enc: Mapped[str | None] = mapped_column(
+        EncryptedString(aad="surgical_procedures.airway")
+    )
+    monitoring_enc: Mapped[str | None] = mapped_column(
+        EncryptedString(aad="surgical_procedures.monitoring")
+    )
+    # Registro operatorio strutturato.
+    findings_enc: Mapped[str | None] = mapped_column(
+        EncryptedString(aad="surgical_procedures.findings")
+    )
+    closure_enc: Mapped[str | None] = mapped_column(
+        EncryptedString(aad="surgical_procedures.closure")
+    )
+    team_enc: Mapped[str | None] = mapped_column(
+        EncryptedString(aad="surgical_procedures.team")
+    )
     specimens_count: Mapped[int | None] = mapped_column(Integer)
     blood_loss_ml: Mapped[int | None] = mapped_column(Integer)
     cancel_reason_enc: Mapped[str | None] = mapped_column(

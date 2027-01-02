@@ -26,6 +26,7 @@ function bedList(room) {
 }
 
 function NewAdmissionDialog({ open, onClose, departments, board, selectedPatient, onSelectPatient }) {
+  const [step, setStep] = useState(1);
   const [patient, setPatient] = useState(selectedPatient ?? null);
   const [departmentId, setDepartmentId] = useState("");
   const [bedId, setBedId] = useState("");
@@ -38,11 +39,13 @@ function NewAdmissionDialog({ open, onClose, departments, board, selectedPatient
 
   useEffect(() => {
     if (open) {
+      setStep(1);
       setPatient(selectedPatient ?? null);
       setDepartmentId("");
       setBedId("");
       setAdmissionType("ORDINARY");
       setDiagnosis("");
+      setErAccessId("");
       setError(null);
     }
   }, [open, selectedPatient]);
@@ -79,6 +82,23 @@ function NewAdmissionDialog({ open, onClose, departments, board, selectedPatient
     bedList(room).filter((bed) => bed.status === "FREE"),
   );
 
+  function next() {
+    setError(null);
+    if (step === 1 && !patient) {
+      setError(new Error("Scegliere il paziente per continuare."));
+      return;
+    }
+    if (step === 2 && !departmentId) {
+      setError(new Error("Scegliere il reparto di ricovero."));
+      return;
+    }
+    if (step === 3 && admissionType === "FROM_ER" && !erAccessId) {
+      setError(new Error("Scegliere l'accesso in pronto soccorso da cui origina il ricovero."));
+      return;
+    }
+    setStep((current) => Math.min(4, current + 1));
+  }
+
   async function submit(event) {
     event.preventDefault();
     setError(null);
@@ -91,11 +111,7 @@ function NewAdmissionDialog({ open, onClose, departments, board, selectedPatient
       return;
     }
     if (admissionType === "FROM_ER" && !erAccessId) {
-      setError(
-        new Error(
-          "Selezionare l'accesso in pronto soccorso da cui origina il ricovero.",
-        ),
-      );
+      setError(new Error("Selezionare l'accesso in pronto soccorso da cui origina il ricovero."));
       return;
     }
     setBusy(true);
@@ -120,7 +136,7 @@ function NewAdmissionDialog({ open, onClose, departments, board, selectedPatient
     <Modal
       open={open}
       title="Nuovo ricovero"
-      description="Il paziente viene assegnato al reparto e, se scelto, a un letto libero."
+      description="Percorso guidato: paziente, reparto e letto, tipo di ricovero, conferma."
       size="lg"
       onClose={busy ? () => {} : onClose}
       footer={
@@ -128,123 +144,205 @@ function NewAdmissionDialog({ open, onClose, departments, board, selectedPatient
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             Annulla
           </Button>
-          <Button type="submit" form="new-admission" disabled={busy}>
-            {busy ? "Registrazione…" : "Registra ricovero"}
-          </Button>
+          {step > 1 ? (
+            <Button
+              variant="secondary"
+              onClick={() => setStep((current) => Math.max(1, current - 1))}
+              disabled={busy}
+            >
+              Indietro
+            </Button>
+          ) : null}
+          {step < 4 ? (
+            <Button onClick={next} disabled={busy}>
+              Avanti
+            </Button>
+          ) : (
+            <Button type="submit" form="new-admission" disabled={busy}>
+              {busy ? "Registrazione…" : "Registra ricovero"}
+            </Button>
+          )}
         </>
       }
     >
       <form id="new-admission" onSubmit={submit} className="space-y-3">
-        <PatientSearchInput selected={patient} onSelect={setPatient} />
+        <ol className="flex flex-wrap gap-2 text-xs">
+          {[
+            [1, "Paziente"],
+            [2, "Reparto e letto"],
+            [3, "Tipo e diagnosi"],
+            [4, "Conferma"],
+          ].map(([number, text]) => (
+            <li
+              key={number}
+              className={`rounded-full px-2.5 py-1 font-medium ${
+                step === number
+                  ? "bg-teal-600 text-white"
+                  : step > number
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-slate-100 text-slate-500"
+              }`}
+            >
+              {number}. {text}
+            </li>
+          ))}
+        </ol>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="field-label" htmlFor="dept">
-              Reparto <span className="text-rose-600">*</span>
-            </label>
-            <select
-              id="dept"
-              value={departmentId}
-              onChange={(event) => {
-                setDepartmentId(event.target.value);
-                setBedId("");
-              }}
-              className="field-input"
-            >
-              <option value="">—</option>
-              {departments.map((dept) => (
-                <option key={dept.id} value={dept.id}>
-                  {dept.name}
-                </option>
-              ))}
-            </select>
+        {step === 1 ? (
+          <div className="space-y-2">
+            <PatientSearchInput selected={patient} onSelect={setPatient} />
+            <p className="text-xs text-slate-500">
+              Cercare il paziente per cognome, nome o numero di cartella.
+            </p>
           </div>
-          <div>
-            <label className="field-label" htmlFor="bed">
-              Letto
-            </label>
-            <select
-              id="bed"
-              value={bedId}
-              onChange={(event) => setBedId(event.target.value)}
-              className="field-input"
-              disabled={!departmentId}
-            >
-              <option value="">Assegnazione successiva</option>
-              {freeBeds.map((bed) => (
-                <option key={bed.id} value={bed.id}>
-                  {bed.code}
-                  {bed.isolation_capable ? " · isolamento" : ""}
-                </option>
-              ))}
-            </select>
-            {departmentId && !freeBeds.length ? (
-              <p className="mt-1 text-xs text-amber-700">
-                Nessun letto libero in questo reparto: il ricovero verrà registrato senza letto.
-              </p>
-            ) : null}
-          </div>
-          <div>
-            <label className="field-label" htmlFor="type">
-              Tipo di ricovero
-            </label>
-            <select
-              id="type"
-              value={admissionType}
-              onChange={(event) => setAdmissionType(event.target.value)}
-              className="field-input"
-            >
-              {Object.entries(ADMISSION_TYPES).map(([value, text]) => (
-                <option key={value} value={value}>
-                  {text}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="diagnosis">
-              Diagnosi d'ingresso
-            </label>
-            <input
-              id="diagnosis"
-              value={diagnosis}
-              onChange={(event) => setDiagnosis(event.target.value)}
-              className="field-input"
-            />
-          </div>
-          {admissionType === "FROM_ER" ? (
-            <div className="sm:col-span-2">
-              <label className="field-label" htmlFor="er-access">
-                Accesso in pronto soccorso{" "}
-                <span className="text-rose-600">*</span>
+        ) : null}
+
+        {step === 2 ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="field-label" htmlFor="dept">
+                Reparto <span className="text-rose-600">*</span>
               </label>
               <select
-                id="er-access"
-                value={erAccessId}
-                onChange={(event) => setErAccessId(event.target.value)}
+                id="dept"
+                value={departmentId}
+                onChange={(event) => {
+                  setDepartmentId(event.target.value);
+                  setBedId("");
+                }}
                 className="field-input"
-                disabled={!patient}
               >
                 <option value="">—</option>
-                {patientAccesses.map((access) => (
-                  <option key={access.id} value={access.id}>
-                    {access.access_number} · {formatDateTime(access.registered_at)}
-                    {access.triage_code
-                      ? ` · ${label(TRIAGE, access.triage_code)}`
-                      : " · non triagiato"}
+                {departments.map((dept) => (
+                  <option key={dept.id} value={dept.id}>
+                    {dept.name}
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-xs text-slate-500">
-                {!patient
-                  ? "Scegliere prima il paziente."
-                  : patientAccesses.length
-                    ? "Solo gli accessi PS aperti di questo paziente."
-                    : "Nessun accesso in pronto soccorso aperto per questo paziente: registrare prima un accesso o scegliere un altro tipo di ricovero."}
-              </p>
             </div>
-          ) : null}
-        </div>
+            <div>
+              <label className="field-label" htmlFor="bed">
+                Letto
+              </label>
+              <select
+                id="bed"
+                value={bedId}
+                onChange={(event) => setBedId(event.target.value)}
+                className="field-input"
+                disabled={!departmentId}
+              >
+                <option value="">Assegnazione successiva</option>
+                {freeBeds.map((bed) => (
+                  <option key={bed.id} value={bed.id}>
+                    {bed.code}
+                    {bed.isolation_capable ? " · isolamento" : ""}
+                  </option>
+                ))}
+              </select>
+              {departmentId && !freeBeds.length ? (
+                <p className="mt-1 text-xs text-amber-700">
+                  Nessun letto libero in questo reparto: il ricovero verrà registrato senza letto.
+                </p>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {step === 3 ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="field-label" htmlFor="type">
+                Tipo di ricovero
+              </label>
+              <select
+                id="type"
+                value={admissionType}
+                onChange={(event) => setAdmissionType(event.target.value)}
+                className="field-input"
+              >
+                {Object.entries(ADMISSION_TYPES).map(([value, text]) => (
+                  <option key={value} value={value}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="field-label" htmlFor="diagnosis">
+                Diagnosi d'ingresso
+              </label>
+              <input
+                id="diagnosis"
+                value={diagnosis}
+                onChange={(event) => setDiagnosis(event.target.value)}
+                className="field-input"
+              />
+            </div>
+            {admissionType === "FROM_ER" ? (
+              <div className="sm:col-span-2">
+                <label className="field-label" htmlFor="er-access">
+                  Accesso in pronto soccorso <span className="text-rose-600">*</span>
+                </label>
+                <select
+                  id="er-access"
+                  value={erAccessId}
+                  onChange={(event) => setErAccessId(event.target.value)}
+                  className="field-input"
+                  disabled={!patient}
+                >
+                  <option value="">—</option>
+                  {patientAccesses.map((access) => (
+                    <option key={access.id} value={access.id}>
+                      {access.access_number} · {formatDateTime(access.registered_at)}
+                      {access.triage_code
+                        ? ` · ${label(TRIAGE, access.triage_code)}`
+                        : " · non triagiato"}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-slate-500">
+                  {!patient
+                    ? "Scegliere prima il paziente."
+                    : patientAccesses.length
+                      ? "Solo gli accessi PS aperti di questo paziente."
+                      : "Nessun accesso in pronto soccorso aperto per questo paziente."}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {step === 4 ? (
+          <dl className="grid gap-2 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-[11px] uppercase text-slate-500">Paziente</dt>
+              <dd>
+                {patient ? `${patient.last_name ?? ""} ${patient.first_name ?? ""}`.trim() : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11px] uppercase text-slate-500">Cartella</dt>
+              <dd>{patient?.chart_number ?? "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] uppercase text-slate-500">Reparto e letto</dt>
+              <dd>
+                {department?.name ?? "—"}
+                {bedId
+                  ? ` · letto ${freeBeds.find((bed) => bed.id === bedId)?.code ?? ""}`
+                  : " · senza letto"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11px] uppercase text-slate-500">Tipo</dt>
+              <dd>{ADMISSION_TYPES[admissionType] ?? admissionType}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-[11px] uppercase text-slate-500">Diagnosi d'ingresso</dt>
+              <dd>{diagnosis || "—"}</dd>
+            </div>
+          </dl>
+        ) : null}
 
         {error ? <ErrorAlert error={error} /> : null}
       </form>

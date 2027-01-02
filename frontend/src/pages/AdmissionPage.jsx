@@ -3,7 +3,12 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import ActionDialog from "../components/ActionDialog.jsx";
+import AdmissionConsultationsPanel from "../components/AdmissionConsultationsPanel.jsx";
+import AdmissionFluidBalancePanel from "../components/AdmissionFluidBalancePanel.jsx";
 import AdmissionProceduresPanel from "../components/AdmissionProceduresPanel.jsx";
+import AdmissionQualityPanel from "../components/AdmissionQualityPanel.jsx";
+import AdmissionTherapyPanel from "../components/AdmissionTherapyPanel.jsx";
+import VitalChart from "../components/VitalChart.jsx";
 import DataTable from "../components/DataTable.jsx";
 import Modal from "../components/Modal.jsx";
 import PageHeader, { StatCard } from "../components/PageHeader.jsx";
@@ -50,6 +55,7 @@ export default function AdmissionPage() {
   const [noteOpen, setNoteOpen] = useState(false);
   const [observationOpen, setObservationOpen] = useState(false);
   const [handoverOpen, setHandoverOpen] = useState(false);
+  const [dischargeInitial, setDischargeInitial] = useState(null);
 
   const { data: admission, loading, error, reload } = useAsync(
     () => request(`/adt/admissions/${admissionId}`),
@@ -132,7 +138,26 @@ export default function AdmissionPage() {
                 <Button variant="secondary" onClick={() => setTransferOpen(true)}>
                   Trasferisci
                 </Button>
-                <Button onClick={() => setDischargeOpen(true)}>Dimetti</Button>
+                <Button
+                  onClick={async () => {
+                    setDischargeInitial(null);
+                    try {
+                      const suggested = await request(
+                        `/adt/admissions/${admissionId}/discharge-suggestions`,
+                      );
+                      setDischargeInitial({
+                        discharge_diagnosis: suggested.discharge_diagnosis ?? "",
+                        icd10_discharge: suggested.icd10_discharge ?? "",
+                        ...(suggested.notes ? { notes: suggested.notes } : {}),
+                      });
+                    } catch {
+                      setDischargeInitial(null);
+                    }
+                    setDischargeOpen(true);
+                  }}
+                >
+                  Dimetti
+                </Button>
               </>
             ) : (
               <Button variant="secondary" onClick={() => setCancelOpen(true)}>
@@ -190,6 +215,10 @@ export default function AdmissionPage() {
             { id: "clinica", label: "Clinica", count: (admission.diagnoses?.length ?? 0) + (admission.interventions?.length ?? 0) },
             { id: "radiologia", label: "Radiologia" },
             { id: "prestazioni", label: "Prestazioni" },
+            { id: "terapia", label: "Terapia" },
+            { id: "bilancio", label: "Bilancio idrico" },
+            { id: "consulenze", label: "Consulenze" },
+            { id: "qualita", label: "Qualità" },
             { id: "note", label: "Diario e note", count: notes.items.length || undefined },
             { id: "osservazioni", label: "Osservazioni", count: observations.items.length || undefined },
             { id: "consegne", label: "Consegne turno", count: handovers.items.length || undefined },
@@ -278,7 +307,14 @@ export default function AdmissionPage() {
       ) : null}
 
       {tab === "osservazioni" ? (
-        <Card>
+        <>
+          <Card className="mb-4">
+            <VitalChart
+              observations={observations.items}
+              title="Andamento dei parametri (ultima ora, giorno, settimana)"
+            />
+          </Card>
+          <Card>
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <h2 className="text-sm font-semibold text-slate-900">Osservazioni</h2>
             <Button onClick={() => setObservationOpen(true)}>Registra osservazione</Button>
@@ -304,7 +340,8 @@ export default function AdmissionPage() {
             rows={observations.items}
             emptyTitle="Nessuna osservazione registrata"
           />
-        </Card>
+          </Card>
+        </>
       ) : null}
 
       {tab === "consegne" ? (
@@ -345,6 +382,14 @@ export default function AdmissionPage() {
       {tab === "prestazioni" ? (
         <AdmissionProceduresPanel admissionId={admissionId} />
       ) : null}
+
+      {tab === "terapia" ? <AdmissionTherapyPanel admissionId={admissionId} /> : null}
+
+      {tab === "bilancio" ? <AdmissionFluidBalancePanel admissionId={admissionId} /> : null}
+
+      {tab === "consulenze" ? <AdmissionConsultationsPanel admissionId={admissionId} /> : null}
+
+      {tab === "qualita" ? <AdmissionQualityPanel admissionId={admissionId} /> : null}
 
       {tab === "trasferimenti" ? (
         <Card>
@@ -402,6 +447,7 @@ export default function AdmissionPage() {
         open={dischargeOpen}
         title="Dimissione"
         description="Registra esito e diagnosi di dimissione. La SDO viene predisposta dal sistema."
+        initialValues={dischargeInitial ?? {}}
         fields={[
           {
             name: "discharge_outcome",

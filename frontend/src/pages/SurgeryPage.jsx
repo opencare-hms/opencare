@@ -6,6 +6,7 @@ import DataTable from "../components/DataTable.jsx";
 import Modal from "../components/Modal.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import PatientSearchInput from "../components/PatientSearchInput.jsx";
+import SurgeryExtendedPanel from "../components/SurgeryExtendedPanel.jsx";
 import { Badge, Button, Card, ErrorAlert, LoadingBlock } from "../components/ui.jsx";
 import { api, request } from "../lib/api.js";
 import { formatDate, formatDateTime, humanize, todayIso } from "../lib/format.js";
@@ -164,6 +165,43 @@ function ProcedureDetail({ procedureId, onClose, onChanged }) {
             </p>
           ) : null}
 
+          {[
+            ["premedication", "Premedicazione"],
+            ["induction", "Induzione"],
+            ["maintenance", "Mantenimento"],
+            ["emergence", "Risveglio"],
+            ["airway", "Vie aeree"],
+            ["monitoring", "Monitoraggio"],
+            ["findings", "Reperti intraoperatori"],
+            ["closure", "Chiusura"],
+            ["team", "Equipe"],
+          ].some(([key]) => data[key]) ? (
+            <dl className="grid gap-2 text-sm sm:grid-cols-2">
+              {[
+                ["premedication", "Premedicazione"],
+                ["induction", "Induzione"],
+                ["maintenance", "Mantenimento"],
+                ["emergence", "Risveglio"],
+                ["airway", "Vie aeree"],
+                ["monitoring", "Monitoraggio"],
+                ["findings", "Reperti intraoperatori"],
+                ["closure", "Chiusura"],
+                ["team", "Equipe"],
+              ]
+                .filter(([key]) => data[key])
+                .map(([key, label]) => (
+                  <div key={key}>
+                    <dt className="text-[11px] uppercase text-slate-500">{label}</dt>
+                    <dd className="whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-[13px]">
+                      {data[key]}
+                    </dd>
+                  </div>
+                ))}
+            </dl>
+          ) : null}
+
+          <SurgeryExtendedPanel procedureId={procedureId} canRecord={canRecord} />
+
           <ActionDialog
             open={dialog === "record" || dialog === "complete"}
             title={dialog === "complete" ? "Completa intervento" : "Cartella anestesiologica e registro"}
@@ -174,7 +212,17 @@ function ProcedureDetail({ procedureId, onClose, onChanged }) {
               { name: "report", label: "Registro operatorio", type: "textarea", rows: 4, full: true },
               { name: "specimens_count", label: "Campioni inviati", type: "number" },
               { name: "blood_loss_ml", label: "Perdite ematiche (ml)", type: "number" },
+              { name: "premedication", label: "Premedicazione", type: "textarea", rows: 2, full: true },
+              { name: "induction", label: "Induzione", type: "textarea", rows: 2, full: true },
+              { name: "maintenance", label: "Mantenimento", type: "textarea", rows: 2, full: true },
+              { name: "emergence", label: "Risveglio", type: "textarea", rows: 2, full: true },
+              { name: "airway", label: "Vie aeree", full: true },
+              { name: "monitoring", label: "Monitoraggio", full: true },
+              { name: "findings", label: "Reperti intraoperatori", type: "textarea", rows: 3, full: true },
+              { name: "closure", label: "Chiusura", type: "textarea", rows: 2, full: true },
+              { name: "team", label: "Equipe", full: true },
             ]}
+            size="lg"
             submitLabel={dialog === "complete" ? "Completa" : "Salva"}
             onClose={() => setDialog(null)}
             onSubmit={async (payload) => {

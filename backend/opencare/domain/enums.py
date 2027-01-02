@@ -292,6 +292,12 @@ PROCEDURE_CATEGORIES: Final = (
     "OTHER",
 )
 
+# --- Degenze specialistiche: consulenze, terapia, score, blocco operatorio ---
+CONSULTATION_STATUSES: Final = ("REQUESTED", "DONE", "CANCELLED")
+THERAPY_ADMIN_STATUSES: Final = ("GIVEN", "REFUSED", "OMITTED")
+SCORE_KINDS: Final = ("SOFA", "NEWS2")
+SURGERY_COUNT_KINDS: Final = ("INSTRUMENT", "SPONGE", "NEEDLE")
+
 # Scopi della numerazione progressiva (``sequence_counters.scope``).
 SEQUENCE_SCOPES: Final = (
     "CHART",

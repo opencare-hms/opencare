@@ -64,6 +64,10 @@ class StatsService:
         rows = await self.repo.diagnoses(start=start, end=end, limit=limit)
         return {"period": {"start": start.date(), "end": end.date()}, "rows": rows}
 
+    async def performance(self, data: Mapping[str, Any]) -> dict:
+        start, end = self._period(data)
+        return await self.repo.performance(start=start, end=end)
+
     async def mortality(self, data: Mapping[str, Any]) -> dict:
         start, end = self._period(data)
         result = await self.repo.mortality(start=start, end=end)

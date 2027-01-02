@@ -363,6 +363,19 @@ class SurgeryService:
             if loss < 0:
                 raise AppError(422, "surgery.blood_loss_invalid")
             procedure.blood_loss_ml = loss
+        for key, column in (
+            ("premedication", "premedication_enc"),
+            ("induction", "induction_enc"),
+            ("maintenance", "maintenance_enc"),
+            ("emergence", "emergence_enc"),
+            ("airway", "airway_enc"),
+            ("monitoring", "monitoring_enc"),
+            ("findings", "findings_enc"),
+            ("closure", "closure_enc"),
+            ("team", "team_enc"),
+        ):
+            if key in data and data[key] is not None:
+                setattr(procedure, column, data[key])
 
     def _require_checklist(self, procedure: SurgicalProcedure, phase: str) -> None:
         if getattr(procedure, _CHECKLIST_FIELD[phase]) is None:
@@ -422,6 +435,15 @@ class SurgeryService:
             "report": procedure.report_enc,
             "specimens_count": procedure.specimens_count,
             "blood_loss_ml": procedure.blood_loss_ml,
+            "premedication": procedure.premedication_enc,
+            "induction": procedure.induction_enc,
+            "maintenance": procedure.maintenance_enc,
+            "emergence": procedure.emergence_enc,
+            "airway": procedure.airway_enc,
+            "monitoring": procedure.monitoring_enc,
+            "findings": procedure.findings_enc,
+            "closure": procedure.closure_enc,
+            "team": procedure.team_enc,
             "cancel_reason": procedure.cancel_reason_enc,
             "created_at": procedure.created_at,
         }

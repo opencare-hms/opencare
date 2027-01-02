@@ -70,6 +70,17 @@ async def mortality(
     return await service.mortality({"start": start, "end": end})
 
 
+@router.get("/performance")
+async def performance(
+    start: date | None = Query(default=None),
+    end: date | None = Query(default=None),
+    authentication: Authentication = Depends(require_permission("stats.read")),
+    service: StatsService = Depends(get_stats_service),
+) -> dict[str, Any]:
+    del authentication
+    return await service.performance({"start": start, "end": end})
+
+
 @router.get("/export")
 async def export_stats(
     request: Request,

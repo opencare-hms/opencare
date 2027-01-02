@@ -117,6 +117,75 @@ class StatsRepository:
             "occupancy": occupancy,
         }
 
+    async def performance(self, *, start: datetime, end: datetime) -> dict:
+        """Indicatori di performance: occupazione, rotazione letti, SDO, riammissioni."""
+        admissions = await self.admissions(start=start, end=end)
+        beds_total = int(
+            await self.session.scalar(select(func.count(Bed.id))) or 0
+        )
+        occupied_now = int(
+            await self.session.scalar(
+                select(func.count(BedAssignment.id)).where(BedAssignment.to_at.is_(None))
+            )
+            or 0
+        )
+        discharged_rows = (
+            await self.session.execute(
+                select(
+                    Admission.id,
+                    Admission.discharge_outcome,
+                    Admission.sdo_status,
+                    Admission.los_days,
+                    Encounter.patient_id,
+                    Admission.discharged_at,
+                )
+                .join(Encounter, Encounter.id == Admission.encounter_id)
+                .where(
+                    Admission.discharged_at.is_not(None),
+                    Admission.discharged_at >= start,
+                    Admission.discharged_at <= end,
+                )
+            )
+        ).mappings().all()
+        discharges = len(discharged_rows)
+        sdo_complete = sum(1 for row in discharged_rows if row["sdo_status"] == "COMPLETE")
+        deceased = sum(1 for row in discharged_rows if row["discharge_outcome"] == "DECEASED")
+        readmissions = 0
+        for row in discharged_rows:
+            if row["discharged_at"] is None:
+                continue
+            later = int(
+                await self.session.scalar(
+                    select(func.count(Admission.id))
+                    .join(Encounter, Encounter.id == Admission.encounter_id)
+                    .where(
+                        Encounter.patient_id == row["patient_id"],
+                        Admission.id != row["id"],
+                        Admission.admitted_at > row["discharged_at"],
+                    )
+                )
+                or 0
+            )
+            if later:
+                readmissions += 1
+        avg_los = admissions["average_los_days"]
+        turnover = round(discharges / beds_total, 2) if beds_total else 0.0
+        return {
+            "period": {"start": start.date(), "end": end.date()},
+            "beds_total": beds_total,
+            "beds_occupied_now": occupied_now,
+            "occupancy_rate_now": round(occupied_now / beds_total, 4) if beds_total else 0.0,
+            "admissions": admissions["admissions"],
+            "discharges": discharges,
+            "average_los_days": avg_los,
+            "bed_turnover": turnover,
+            "sdo_complete": sdo_complete,
+            "sdo_complete_rate": round(sdo_complete / discharges, 4) if discharges else 0.0,
+            "mortality_rate": round(deceased / discharges, 4) if discharges else 0.0,
+            "readmissions": readmissions,
+            "readmission_rate": round(readmissions / discharges, 4) if discharges else 0.0,
+        }
+
     async def er(self, *, start: datetime, end: datetime) -> dict:
         total = int(
             await self.session.scalar(

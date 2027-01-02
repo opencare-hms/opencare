@@ -15,6 +15,7 @@ const TABS = [
   { id: "er", label: "Pronto soccorso" },
   { id: "diagnoses", label: "Diagnosi" },
   { id: "mortality", label: "Mortalità" },
+  { id: "performance", label: "Indicatori" },
 ];
 
 function Bars({ rows, max, formatter = (value) => value }) {
@@ -52,14 +53,16 @@ export default function StatisticsPage() {
         title="Statistiche"
         description="Indicatori di attività per periodo, con export CSV e PDF."
         actions={
-          <>
-            <Button variant="secondary" onClick={() => downloadFile(`/stats/export?report=${tab}&format=csv&start=${start}&end=${end}`, `statistiche-${tab}.csv`)}>
-              Esporta CSV
-            </Button>
-            <Button variant="secondary" onClick={() => downloadFile(`/stats/export?report=${tab}&format=pdf&start=${start}&end=${end}`, `statistiche-${tab}.pdf`)}>
-              Esporta PDF
-            </Button>
-          </>
+          tab === "performance" ? null : (
+            <>
+              <Button variant="secondary" onClick={() => downloadFile(`/stats/export?report=${tab}&format=csv&start=${start}&end=${end}`, `statistiche-${tab}.csv`)}>
+                Esporta CSV
+              </Button>
+              <Button variant="secondary" onClick={() => downloadFile(`/stats/export?report=${tab}&format=pdf&start=${start}&end=${end}`, `statistiche-${tab}.pdf`)}>
+                Esporta PDF
+              </Button>
+            </>
+          )
         }
       />
 
@@ -167,6 +170,49 @@ export default function StatisticsPage() {
           </table>
           {!(data?.items ?? data?.by_code ?? []).length ? <p className="px-4 py-8 text-center text-sm text-slate-500">Nessuna diagnosi codificata nel periodo.</p> : null}
         </Card>
+      ) : tab === "performance" ? (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label="Occupazione letti (ora)"
+              value={formatPercent(data?.occupancy_rate_now)}
+              hint={`${data?.beds_occupied_now ?? 0}/${data?.beds_total ?? 0} letti occupati`}
+            />
+            <StatCard
+              label="Rotazione letti"
+              value={data?.bed_turnover ?? "—"}
+              hint={`${data?.discharges ?? 0} dimissioni nel periodo`}
+            />
+            <StatCard
+              label="SDO complete"
+              value={formatPercent(data?.sdo_complete_rate)}
+              hint={`${data?.sdo_complete ?? 0} schede su ${data?.discharges ?? 0}`}
+            />
+            <StatCard
+              label="Riammissioni"
+              value={formatPercent(data?.readmission_rate)}
+              hint={`${data?.readmissions ?? 0} dimessi riammessi`}
+            />
+          </div>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Card className="p-5">
+              <h2 className="text-sm font-semibold text-slate-900">Attività del periodo</h2>
+              <dl className="mt-3 space-y-1.5 text-sm">
+                <div className="flex justify-between"><dt className="text-slate-600">Ricoveri</dt><dd className="font-medium">{formatNumber(data?.admissions)}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-600">Dimissioni</dt><dd className="font-medium">{formatNumber(data?.discharges)}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-600">Degenza media</dt><dd className="font-medium">{data?.average_los_days ?? "—"} gg</dd></div>
+              </dl>
+            </Card>
+            <Card className="p-5">
+              <h2 className="text-sm font-semibold text-slate-900">Qualità e follow-up</h2>
+              <dl className="mt-3 space-y-1.5 text-sm">
+                <div className="flex justify-between"><dt className="text-slate-600">Tasso di mortalità</dt><dd className="font-medium">{data?.mortality_rate !== undefined ? formatPercent(data.mortality_rate) : "—"}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-600">SDO complete</dt><dd className="font-medium">{data?.sdo_complete ?? 0}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-600">Riammissioni</dt><dd className="font-medium">{data?.readmissions ?? 0}</dd></div>
+              </dl>
+            </Card>
+          </div>
+        </div>
       ) : (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

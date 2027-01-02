@@ -62,6 +62,15 @@ class ProcedureRecordRequest(BaseModel):
     report: str | None = Field(default=None, max_length=12000)
     specimens_count: int | None = Field(default=None, ge=0, le=500)
     blood_loss_ml: int | None = Field(default=None, ge=0, le=20000)
+    premedication: str | None = Field(default=None, max_length=4000)
+    induction: str | None = Field(default=None, max_length=4000)
+    maintenance: str | None = Field(default=None, max_length=4000)
+    emergence: str | None = Field(default=None, max_length=4000)
+    airway: str | None = Field(default=None, max_length=1000)
+    monitoring: str | None = Field(default=None, max_length=2000)
+    findings: str | None = Field(default=None, max_length=8000)
+    closure: str | None = Field(default=None, max_length=4000)
+    team: str | None = Field(default=None, max_length=2000)
 
 
 class ChecklistRequest(BaseModel):
@@ -104,6 +113,15 @@ class ProcedureOut(BaseModel):
     report: str | None = None
     specimens_count: int | None = None
     blood_loss_ml: int | None = None
+    premedication: str | None = None
+    induction: str | None = None
+    maintenance: str | None = None
+    emergence: str | None = None
+    airway: str | None = None
+    monitoring: str | None = None
+    findings: str | None = None
+    closure: str | None = None
+    team: str | None = None
     cancel_reason: str | None = None
     created_at: datetime
 

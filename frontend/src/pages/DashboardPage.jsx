@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import ActionDialog from "../components/ActionDialog.jsx";
 import PageHeader, { StatCard } from "../components/PageHeader.jsx";
 import { Card, ErrorAlert, LoadingBlock, Badge } from "../components/ui.jsx";
 import {
@@ -10,8 +12,15 @@ import {
   IconPlus,
   IconUsers,
 } from "../components/icons.jsx";
-import { request } from "../lib/api.js";
-import { formatDate, formatMinutes, formatPercent, humanize, todayIso } from "../lib/format.js";
+import { api, request } from "../lib/api.js";
+import {
+  formatDate,
+  formatDateTime,
+  formatMinutes,
+  formatPercent,
+  humanize,
+  todayIso,
+} from "../lib/format.js";
 import { useAsync } from "../lib/useList.js";
 import { ER_STATES, TRIAGE, TRIAGE_ORDER } from "../lib/status.js";
 
@@ -29,16 +38,29 @@ function TriageChip({ code }) {
   );
 }
 
+const WIDGET_OPTIONS = [
+  { value: "stats", label: "Indicatori principali" },
+  { value: "er_board", label: "Pronto soccorso — priorità di triage" },
+  { value: "departments", label: "Occupazione reparti" },
+  { value: "triage", label: "Triage in PS" },
+  { value: "states", label: "Stati del percorso PS" },
+  { value: "quick_actions", label: "Azioni rapide" },
+  { value: "bulletin", label: "Bacheca e comunicazioni" },
+];
+
 export default function DashboardPage() {
   const today = todayIso();
+  const [customizeOpen, setCustomizeOpen] = useState(false);
   const { data, loading, error, reload } = useAsync(async () => {
-    const [er, admissions, board, erBoard] = await Promise.all([
+    const [er, admissions, board, erBoard, dashboard, bulletin] = await Promise.all([
       request(`/stats/er?start=${today}&end=${today}`),
       request(`/stats/admissions?start=${today}&end=${today}`),
       request("/adt/board"),
       request("/er/board"),
+      request("/me/dashboard"),
+      request("/collab/bulletin?limit=5").catch(() => []),
     ]);
-    return { er, admissions, board, erBoard };
+    return { er, admissions, board, erBoard, dashboard, bulletin };
   }, [today]);
 
   if (loading) {
@@ -64,6 +86,8 @@ export default function DashboardPage() {
     );
   }
 
+  const widgets = data.dashboard?.widgets ?? WIDGET_OPTIONS.map((item) => item.value);
+  const show = (key) => widgets.includes(key);
   const departments = data.board ?? [];
   const bedsTotal = departments.reduce((sum, dept) => sum + (dept.total_beds ?? 0), 0);
   const bedsOccupied = departments.reduce(
@@ -103,10 +127,18 @@ export default function DashboardPage() {
               <IconPlus className="h-4 w-4" />
               Nuovo ricovero
             </Link>
+            <button
+              type="button"
+              onClick={() => setCustomizeOpen(true)}
+              className="btn btn-secondary"
+            >
+              Personalizza
+            </button>
           </>
         }
       />
 
+{show("stats") ? (
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Accessi in PS oggi"
@@ -140,9 +172,10 @@ export default function DashboardPage() {
           icon={<IconBed />}
         />
       </div>
+) : null}
 
       <div className="mt-5 grid gap-4 xl:grid-cols-5">
-        <Card className="xl:col-span-3">
+        <Card className={`xl:col-span-3${show("er_board") ? "" : " hidden"}`}>
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
             <h2 className="text-sm font-semibold text-slate-900">
               Pronto soccorso — priorità di triage
@@ -193,7 +226,7 @@ export default function DashboardPage() {
           )}
         </Card>
 
-        <Card className="xl:col-span-2">
+        <Card className={`xl:col-span-2${show("departments") ? "" : " hidden"}`}>
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
             <h2 className="text-sm font-semibold text-slate-900">Occupazione reparti</h2>
             <Link
@@ -235,7 +268,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="mt-4 grid gap-4 md:grid-cols-3">
-        <Card className="p-4">
+        <Card className={`p-4${show("triage") ? "" : " hidden"}`}>
           <h3 className="text-sm font-semibold text-slate-900">Triage in PS</h3>
           <div className="mt-3 flex flex-wrap gap-2">
             {TRIAGE_ORDER.map((code) => (
@@ -254,7 +287,7 @@ export default function DashboardPage() {
           </div>
         </Card>
 
-        <Card className="p-4">
+        <Card className={`p-4${show("states") ? "" : " hidden"}`}>
           <h3 className="text-sm font-semibold text-slate-900">Stati del percorso PS</h3>
           <ul className="mt-2 space-y-1 text-sm">
             {(data.er?.by_state ?? []).slice(0, 5).map((entry) => (
@@ -271,7 +304,7 @@ export default function DashboardPage() {
           </ul>
         </Card>
 
-        <Card className="p-4">
+        <Card className={`p-4${show("quick_actions") ? "" : " hidden"}`}>
           <h3 className="text-sm font-semibold text-slate-900">Azioni rapide</h3>
           <div className="mt-3 flex flex-col gap-2 text-sm">
             <Link to="/pazienti" className="text-teal-700 hover:underline">
@@ -286,9 +319,63 @@ export default function DashboardPage() {
             <Link to="/dove" className="text-teal-700 hover:underline">
               Dove si trova un paziente
             </Link>
+            <Link to="/comunicazioni" className="text-teal-700 hover:underline">
+              Chat e bacheca
+            </Link>
+            <Link to="/terapia-intensiva" className="text-teal-700 hover:underline">
+              Terapia intensiva
+            </Link>
           </div>
         </Card>
+
+        <Card className={`p-4 md:col-span-3${show("bulletin") ? "" : " hidden"}`}>
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-900">Bacheca e comunicazioni</h3>
+            <Link to="/comunicazioni" className="text-xs font-semibold text-teal-700 hover:underline">
+              Apri
+            </Link>
+          </div>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            {(data.bulletin ?? []).map((post) => (
+              <li key={post.id} className="flex items-start justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block truncate font-medium text-slate-800">{post.title}</span>
+                  <span className="block text-xs text-slate-500">
+                    {post.author_name ?? "Utente"} · {formatDateTime(post.created_at)}
+                  </span>
+                </span>
+                {post.pinned ? <Badge tone="warning">In evidenza</Badge> : null}
+              </li>
+            ))}
+            {!(data.bulletin ?? []).length ? (
+              <li className="text-sm text-slate-500">Nessun avviso in bacheca.</li>
+            ) : null}
+          </ul>
+        </Card>
       </div>
+
+      <ActionDialog
+        open={customizeOpen}
+        title="Personalizza dashboard"
+        description="Scegliere i riquadri da mostrare nella propria dashboard."
+        initialValues={{ widgets }}
+        fields={[
+          {
+            name: "widgets",
+            label: "Riquadri",
+            type: "multiselect",
+            options: WIDGET_OPTIONS,
+            size: 7,
+            full: true,
+          },
+        ]}
+        submitLabel="Salva"
+        onClose={() => setCustomizeOpen(false)}
+        onSubmit={async (payload) => {
+          await api.put("/me/dashboard", { widgets: payload.widgets });
+          reload();
+        }}
+      />
     </div>
   );
 }

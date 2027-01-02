@@ -35,6 +35,7 @@ const GROUPS = [
       { to: "/", label: "Dashboard", icon: IconDashboard, end: true },
       { to: "/pazienti", label: "Pazienti", icon: IconUsers },
       { to: "/ricoveri", label: "Ricoveri", icon: IconBed },
+      { to: "/terapia-intensiva", label: "Terapia intensiva", icon: IconHospital },
       { to: "/pronto-soccorso", label: "Pronto soccorso", icon: IconAmbulance },
       { to: "/ambulatorio", label: "Ambulatorio", icon: IconCalendar },
       { to: "/laboratorio", label: "Laboratorio", icon: IconFlask },
@@ -43,6 +44,7 @@ const GROUPS = [
       { to: "/materno-infantile", label: "Materno-infantile", icon: IconBaby },
       { to: "/sala-operatoria", label: "Blocco operatorio", icon: IconBed },
       { to: "/screening", label: "Screening oncologici", icon: IconSearch },
+      { to: "/comunicazioni", label: "Comunicazioni", icon: IconDocument },
     ],
   },
   {

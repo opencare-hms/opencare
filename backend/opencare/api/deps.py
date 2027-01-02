@@ -34,6 +34,7 @@ from opencare.services.status import StatusService
 from opencare.services.structures import StructureService
 from opencare.services.surgery import SurgeryService
 from opencare.services.users import UserAdminService
+from opencare.services.ward import WardService
 
 _bearer = HTTPBearer(
     auto_error=False,
@@ -102,6 +103,13 @@ def get_adt_service(
     settings: Settings = Depends(get_app_settings),
 ) -> AdtService:
     return AdtService(session, settings)
+
+
+def get_ward_service(
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_app_settings),
+) -> WardService:
+    return WardService(session, settings)
 
 
 def get_procedure_service(

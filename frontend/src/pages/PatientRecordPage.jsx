@@ -232,6 +232,9 @@ export default function PatientRecordPage() {
                 Conferma identità
               </Button>
             ) : null}
+            <Link to={`/pazienti/${patient.id}/qr`} className="btn btn-secondary">
+              QR / braccialetto
+            </Link>
             <Link
               to={`/pronto-soccorso?nuovo=1&patient=${patient.id}`}
               className="btn btn-secondary"

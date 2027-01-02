@@ -142,9 +142,37 @@ from opencare.db.models.security import (
     user_roles,
 )
 from opencare.db.models.surgery import OperatingSession, SurgicalProcedure
+from opencare.db.models.ward import (
+    AdmissionConsultation,
+    BulletinPost,
+    ChatMessage,
+    ClinicalScore,
+    FluidBalance,
+    SurgeryFluid,
+    SurgeryItemCount,
+    SurgeryMaterial,
+    SurgeryMedication,
+    SurgeryObservation,
+    TherapyAdministration,
+    TherapyPrescription,
+    UserDashboardPreference,
+)
 
 __all__ = [
     "Admission",
+    "AdmissionConsultation",
+    "BulletinPost",
+    "ChatMessage",
+    "ClinicalScore",
+    "FluidBalance",
+    "SurgeryFluid",
+    "SurgeryItemCount",
+    "SurgeryMaterial",
+    "SurgeryMedication",
+    "SurgeryObservation",
+    "TherapyAdministration",
+    "TherapyPrescription",
+    "UserDashboardPreference",
     "AdmissionProcedure",
     "HealthcareProcedure",
     "Appointment",

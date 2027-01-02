@@ -9,14 +9,17 @@ import AdmissionPage from "./pages/AdmissionPage.jsx";
 import AdtPage from "./pages/AdtPage.jsx";
 import BillingPage from "./pages/BillingPage.jsx";
 import BureaucracyPage from "./pages/BureaucracyPage.jsx";
+import CollabPage from "./pages/CollabPage.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
 import DocumentsPage from "./pages/DocumentsPage.jsx";
 import ErAccessPage from "./pages/ErAccessPage.jsx";
 import ErPage from "./pages/ErPage.jsx";
+import IntensiveCarePage from "./pages/IntensiveCarePage.jsx";
 import LabPage from "./pages/LabPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import MaternalPage from "./pages/MaternalPage.jsx";
 import OpdPage from "./pages/OpdPage.jsx";
+import PatientQrPage from "./pages/PatientQrPage.jsx";
 import PatientRecordPage from "./pages/PatientRecordPage.jsx";
 import PatientsPage from "./pages/PatientsPage.jsx";
 import PharmacyPage from "./pages/PharmacyPage.jsx";
@@ -62,8 +65,11 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="pazienti" element={<PatientsPage />} />
         <Route path="pazienti/:patientId" element={<PatientRecordPage />} />
+        <Route path="pazienti/:patientId/qr" element={<PatientQrPage />} />
         <Route path="ricoveri" element={<AdtPage />} />
         <Route path="ricoveri/:admissionId" element={<AdmissionPage />} />
+        <Route path="terapia-intensiva" element={<IntensiveCarePage />} />
+        <Route path="comunicazioni" element={<CollabPage />} />
         <Route path="pronto-soccorso" element={<ErPage />} />
         <Route path="pronto-soccorso/:accessId" element={<ErAccessPage />} />
         <Route path="ambulatorio" element={<OpdPage />} />
